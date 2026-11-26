@@ -3162,6 +3162,7 @@ function loadGunModel(spec, targetGroup) {
             const prepared = prepareLoadedGunModel(model, spec);
             targetGroup.clear();
             targetGroup.add(prepared);
+            targetGroup.userData.muzzlePosition = null;
             return;
         }
 
@@ -3177,6 +3178,7 @@ function loadGunModel(spec, targetGroup) {
             if (targetGroup === currentGunViewModel && currentWeaponState.wepId === spec.id) {
                 targetGroup.clear();
                 targetGroup.add(model);
+                targetGroup.userData.muzzlePosition = null;
             }
         }, undefined, () => {
             // Try the next known location instead of silently failing.
@@ -3185,6 +3187,48 @@ function loadGunModel(spec, targetGroup) {
     };
 
     loadCandidate(0);
+}
+
+function getWeaponMuzzleLocalPosition(viewModel) {
+    if (viewModel.userData.muzzlePosition) return viewModel.userData.muzzlePosition;
+
+    viewModel.updateMatrixWorld(true);
+    const rootInverse = new THREE.Matrix4().copy(viewModel.matrixWorld).invert();
+    const relativeMatrix = new THREE.Matrix4();
+    const bounds = new THREE.Box3();
+
+    viewModel.traverse(child => {
+        if (!child.isMesh || !child.geometry) return;
+        if (!child.geometry.boundingBox) child.geometry.computeBoundingBox();
+        if (!child.geometry.boundingBox) return;
+
+        relativeMatrix.multiplyMatrices(rootInverse, child.matrixWorld);
+        const box = child.geometry.boundingBox;
+        for (let corner = 0; corner < 8; corner++) {
+            bounds.expandByPoint(new THREE.Vector3(
+                corner & 1 ? box.max.x : box.min.x,
+                corner & 2 ? box.max.y : box.min.y,
+                corner & 4 ? box.max.z : box.min.z
+            ).applyMatrix4(relativeMatrix));
+        }
+    });
+
+    if (bounds.isEmpty()) return null;
+    const muzzlePosition = bounds.getCenter(new THREE.Vector3());
+    muzzlePosition.z = bounds.min.z;
+    viewModel.userData.muzzlePosition = muzzlePosition;
+    return muzzlePosition;
+}
+
+function getWeaponMuzzleWorldPosition() {
+    if (currentGunViewModel && camera) {
+        const muzzlePosition = getWeaponMuzzleLocalPosition(currentGunViewModel);
+        if (muzzlePosition) {
+            return currentGunViewModel.localToWorld(muzzlePosition.clone());
+        }
+    }
+
+    return new THREE.Vector3(0.3, -0.4, -0.5).applyMatrix4(camera.matrixWorld);
 }
 
 function applyWeaponViewPose(immediate = false) {
@@ -3249,7 +3293,6 @@ function updateGunViewModel() {
     camera.add(currentGunViewModel);
     applyWeaponViewPose(true);
     loadGunModel(spec, currentGunViewModel);
-    if (spec.id === 'w_phantom') loadPhantomBulletTemplate();
 }
 
 function switchWeaponSlot(slot) {
@@ -4657,7 +4700,8 @@ function fireWeapon() {
     const intersections = raycaster.intersectObjects(hitableMeshes);
 
     // Create cosmetic weapon tracer path
-    const startPoint = new THREE.Vector3(0.3, -0.4, -0.5).applyMatrix4(camera.matrixWorld);
+    camera.updateMatrixWorld(true);
+    const startPoint = getWeaponMuzzleWorldPosition();
     let endPoint = new THREE.Vector3().copy(raycaster.ray.direction).multiplyScalar(100).add(camera.position);
 
     spawnMuzzleFlash(startPoint, currentWeaponState.beamColor);

@@ -9,21 +9,14 @@ const WORLD_W = 4000;
 const WORLD_H = 4000;
 const MAP_ROTATE_MS = 150000;
 const MAX_PLAYERS = 50;
-const MAX_BUILDS_PER_PLAYER = 120;
-function createTeamState() {
-  return {
-    players: new Map(),
-    teams: new Map(),
-  };
-}
-
-const state = createTeamState();
-const players = state.players;
+const players = new Map();
 const builds = new Map();
-const teams = state.teams;
+const teams = new Map();
+const MAX_TEAM_MEMBERS = 20;
 let nextId = 1;
 let nextBuildId = 1;
-let mapSeed = Math.floor(Math.random() * 2147483647);
+let nextTeamId = 1;
+let mapSeed = Date.now();
 let lastMapResetAt = Date.now();
 
 function send(ws, message) {
@@ -38,182 +31,69 @@ function publicPlayer(player) {
     y: player.y,
     angle: player.angle,
     color: player.color,
-    teamId: player.teamId,
-    teamName: player.teamName,
+    teamId: player.teamId || null,
+    teamName: player.teamName || null,
+    command: player.command || 'FOLLOW',
     soldiers: player.soldiers || []
   };
 }
 
-function sameTeam(first, second) {
-  return !!first && !!second && !!first.teamId && first.teamId === second.teamId;
+function cleanTeamName(value) {
+  return String(value || '')
+    .replace(/[<>\u0000-\u001f\u007f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 24);
 }
 
-function teamInfo(player) {
-  return player.teamId ? { id: player.teamId, name: player.teamName } : null;
-}
-
-function teamRoster(state, teamId) {
-  const team = state.teams.get(teamId);
-  if (!team) return [];
-  return [...team.members].map(id => {
-    const member = state.players.get(id);
-    return member ? { id: member.id, name: member.name, isOwner: team.ownerId === member.id } : null;
-  }).filter(Boolean);
-}
-
-function teamListPayload(state) {
-  return [...state.teams.values()].map(team => ({
+function publicTeam(team) {
+  return {
     id: team.id,
     name: team.name,
-    ownerId: team.ownerId,
     memberCount: team.members.size,
-    members: [...team.members].map(id => {
-      const player = state.players.get(id);
-      return player ? player.name : null;
-    }).filter(Boolean)
-  }));
+    maxMembers: MAX_TEAM_MEMBERS,
+    joinable: team.members.size < MAX_TEAM_MEMBERS
+  };
 }
 
-function teamRequestsPayload(team) {
-  return (team?.pendingRequests || []).map((request) => ({
-    id: request.id,
-    fromId: request.fromId,
-    fromName: request.fromName,
-    teamId: request.teamId,
-    teamName: request.teamName
-  }));
+function teamList() {
+  return [...teams.values()]
+    .map(publicTeam)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 }
 
-function sendTeamMenuState(player) {
-  const team = teams.get(player.teamId);
-  const roster = teamRoster({ players, teams }, player.teamId);
-  const teamList = teamListPayload({ players, teams });
-  const requests = team ? teamRequestsPayload(team) : [];
-  send(player.ws, {
-    type: 'teamUpdated',
-    team: teamInfo(player),
-    roster,
-    requests,
-    teamList
-  });
+function sendTeamList(ws) {
+  send(ws, { type: 'teamList', teams: teamList() });
 }
 
-function resolveTeamRequest(state, leaderId, teamId, memberId, accepted) {
-  const team = state.teams.get(teamId);
-  if (!team || team.ownerId !== leaderId) return false;
-  const member = state.players.get(memberId);
-  const leader = state.players.get(leaderId);
-  if (!member) return false;
-  const pendingIndex = (team.pendingRequests || []).findIndex(request => request.fromId === memberId && request.teamId === teamId);
-  if (pendingIndex === -1) return false;
-
-  const [request] = (team.pendingRequests || []).splice(pendingIndex, 1);
-  if (accepted) {
-    team.members.add(memberId);
-    member.teamId = team.id;
-    member.teamName = team.name;
-    if (member.ws) {
-      send(member.ws, {
-        type: 'teamUpdated',
-        team: teamInfo(member),
-        roster: teamRoster(state, teamId),
-        requests: teamRequestsPayload(team),
-        teamList: teamListPayload(state)
-      });
-    }
-    if (leader && leader.ws) {
-      send(leader.ws, {
-        type: 'teamUpdated',
-        team: teamInfo(leader),
-        roster: teamRoster(state, teamId),
-        requests: teamRequestsPayload(team),
-        teamList: teamListPayload(state)
-      });
-    }
-    if (member.ws) {
-      send(member.ws, { type: 'teamRequestResult', accepted: true, teamId: team.id, teamName: team.name, message: `You joined ${team.name}.` });
-    }
-    return true;
-  }
-
-  if (member.ws) {
-    send(member.ws, { type: 'teamRequestResult', accepted: false, teamId: team.id, teamName: team.name, message: `Your request to join ${team.name} was declined.` });
-  }
-  return true;
+function broadcastTeamList() {
+  broadcast({ type: 'teamList', teams: teamList() });
 }
 
-function removeMemberFromTeam(state, leaderId, teamId, memberId) {
-  const team = state.teams.get(teamId);
-  if (!team || team.ownerId !== leaderId || memberId === leaderId) return false;
-  if (!team.members.has(memberId)) return false;
-
-  team.members.delete(memberId);
-  const member = state.players.get(memberId);
-  if (member) {
-    member.teamId = null;
-    member.teamName = null;
-    send(member.ws, {
-      type: 'teamUpdated',
-      team: null,
-      roster: [],
-      requests: [],
-      teamList: teamListPayload(state)
-    });
-  }
-
-  if (team.members.size === 0) {
-    state.teams.delete(teamId);
-  }
-
-  const leader = state.players.get(leaderId);
-  if (leader) {
-    send(leader.ws, {
-      type: 'teamUpdated',
-      team: teamInfo(leader),
-      roster: teamRoster(state, teamId),
-      requests: team ? teamRequestsPayload(team) : [],
-      teamList: teamListPayload(state)
-    });
-  }
-  broadcast({ type: 'teamList', teams: teamListPayload(state) });
-  return true;
-}
-
-function leaveTeam(state, player) {
+function removePlayerFromTeam(player) {
   if (!player.teamId) return false;
-  const team = state.teams.get(player.teamId);
+  const oldTeam = teams.get(player.teamId);
+  if (oldTeam) {
+    oldTeam.members.delete(player.id);
+    if (oldTeam.members.size === 0) teams.delete(oldTeam.id);
+  }
+  player.teamId = null;
+  player.teamName = null;
+  return true;
+}
+
+function updatePlayerTeam(player) {
+  const team = player.teamId ? teams.get(player.teamId) : null;
   if (!team) {
     player.teamId = null;
     player.teamName = null;
-    return true;
-  }
-
-  if (team.ownerId === player.id) {
-    const nextOwner = [...team.members].find(id => id !== player.id && state.players.has(id));
-    team.members.delete(player.id);
-    if (nextOwner) {
-      team.ownerId = nextOwner;
-      const nextOwnerPlayer = state.players.get(nextOwner);
-      if (nextOwnerPlayer) {
-        nextOwnerPlayer.teamId = team.id;
-        nextOwnerPlayer.teamName = team.name;
-      }
-    } else {
-      state.teams.delete(team.id);
-    }
+    send(player.ws, { type: 'teamUpdated', team: null });
   } else {
-    team.members.delete(player.id);
+    player.teamName = team.name;
+    send(player.ws, { type: 'teamUpdated', team: publicTeam(team) });
   }
-
-  player.teamId = null;
-  player.teamName = null;
-
-  if (team.members && team.members.size === 0) {
-    state.teams.delete(team.id);
-  }
-
-  broadcast({ type: 'teamList', teams: teamListPayload(state) });
-  return true;
+  broadcast({ type: 'playerUpdated', player: publicPlayer(player) });
+  broadcastTeamList();
 }
 
 function broadcast(message, exceptId = null) {
@@ -228,28 +108,14 @@ function snapshot() {
 
 function publicBuild(build) {
   return {
-    id: build.id, ownerId: build.ownerId, kind: build.kind,
-    x: build.x, y: build.y, hp: build.hp,
-    maxHp: build.maxHp, radius: build.radius
-  };
-}
-
-function buildSnapshot() {
-  return [...builds.values()].map(publicBuild);
-}
-
-function publicBuild(build) {
-  return {
     id: build.id,
     ownerId: build.ownerId,
-    ownerTeamId: build.ownerTeamId,
     x: build.x,
     y: build.y,
     hp: build.hp,
     maxHp: build.maxHp,
     kind: build.kind,
-    radius: build.radius,
-    clientBuildId: build.clientBuildId
+    radius: build.radius
   };
 }
 
@@ -294,11 +160,11 @@ wss.on('connection', ws => {
     color: `hsl(${Math.floor(Math.random() * 360)} 75% 55%)`,
     teamId: null,
     teamName: null,
-    builds: new Set(),
+    command: 'FOLLOW',
     soldiers: []
   };
   players.set(player.id, player);
-  send(ws, { type: 'welcome', id: player.id, players: snapshot(), builds: buildSnapshot(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
+  send(ws, { type: 'welcome', id: player.id, players: snapshot(), builds: buildSnapshot(), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
   broadcast({ type: 'playerJoined', player: publicPlayer(player) }, player.id);
 
   ws.on('message', raw => {
@@ -307,95 +173,68 @@ wss.on('connection', ws => {
       if (!message || typeof message.type !== 'string') return;
       if (message.type === 'join') {
         player.name = String(message.name || 'Palmon Player').trim().slice(0, 20) || 'Palmon Player';
-        send(ws, { type: 'snapshot', players: snapshot(), builds: buildSnapshot(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
+        send(ws, { type: 'snapshot', players: snapshot(), builds: buildSnapshot(), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
         broadcast({ type: 'playerUpdated', player: publicPlayer(player) });
       }
-      if (message.type === 'requestTeamList') {
-        send(ws, { type: 'teamList', teams: teamListPayload({ players, teams }) });
-        if (player.teamId) {
-          const team = teams.get(player.teamId);
-          send(ws, {
-            type: 'teamUpdated',
-            team: teamInfo(player),
-            roster: teamRoster({ players, teams }, player.teamId),
-            requests: team ? teamRequestsPayload(team) : [],
-            teamList: teamListPayload({ players, teams })
-          });
-        }
+      if (message.type === 'getTeams') {
+        sendTeamList(ws);
+        return;
       }
 
-      if (message.type === 'createTeam' || message.type === 'joinTeam' || message.type === 'leaveTeam' || message.type === 'kickTeamMember' || message.type === 'answerTeamRequest') {
-        if (message.type === 'leaveTeam') {
-          if (leaveTeam({ players, teams }, player)) {
-            send(ws, { type: 'teamUpdated', team: null, roster: [], requests: [], teamList: teamListPayload({ players, teams }) });
-          }
-        } else if (message.type === 'createTeam') {
-          if (player.teamId) return send(ws, { type: 'teamError', message: 'Leave your current team first.' });
-          const name = String(message.name || '').trim().replace(/[^a-zA-Z0-9 _-]/g, '').replace(/\s+/g, ' ').slice(0, 24);
-          if (!name) return send(ws, { type: 'teamError', message: 'Choose a team name.' });
-          if ([...teams.values()].some(team => team.name.toLowerCase() === name.toLowerCase())) return send(ws, { type: 'teamError', message: 'That team name is already taken.' });
-          const id = `team-${nextId++}`;
-          const team = { id, name, ownerId: player.id, members: new Set([player.id]), pendingRequests: [] };
-          teams.set(id, team);
-          player.teamId = id; player.teamName = name;
-          send(ws, { type: 'teamUpdated', team: { id, name }, roster: teamRoster({ players, teams }, id), requests: [], teamList: teamListPayload({ players, teams }) });
-          broadcast({ type: 'teamList', teams: teamListPayload({ players, teams }) });
-        } else if (message.type === 'kickTeamMember') {
-          const memberId = String(message.memberId || '');
-          if (!memberId || !removeMemberFromTeam({ players, teams }, player.id, player.teamId, memberId)) {
-            return send(ws, { type: 'teamError', message: 'You can only kick members from your own team.' });
-          }
-          const currentTeam = teams.get(player.teamId);
-          send(ws, {
-            type: 'teamUpdated',
-            team: teamInfo(player),
-            roster: teamRoster({ players, teams }, player.teamId),
-            requests: currentTeam ? teamRequestsPayload(currentTeam) : [],
-            teamList: teamListPayload({ players, teams })
-          });
-        } else if (message.type === 'answerTeamRequest') {
-          const requestId = String(message.requestId || '');
-          const team = teams.get(player.teamId);
-          if (!team || team.ownerId !== player.id) return send(ws, { type: 'teamError', message: 'Only the team leader can answer join requests.' });
-          const request = (team.pendingRequests || []).find(item => item.id === requestId);
-          if (!request) return send(ws, { type: 'teamError', message: 'Request not found.' });
-          const accepted = Boolean(message.accept);
-          const member = players.get(request.fromId);
-          resolveTeamRequest({ players, teams }, player.id, team.id, request.fromId, accepted);
-          if (accepted && member) {
-            send(member.ws, { type: 'teamRequestResult', accepted: true, teamId: team.id, teamName: team.name, message: `You joined ${team.name}.` });
-          }
-          if (!accepted && member) {
-            send(member.ws, { type: 'teamRequestResult', accepted: false, teamId: team.id, teamName: team.name, message: `Your request to join ${team.name} was declined.` });
-          }
-          send(ws, {
-            type: 'teamUpdated',
-            team: teamInfo(player),
-            roster: teamRoster({ players, teams }, team.id),
-            requests: teamRequestsPayload(team),
-            teamList: teamListPayload({ players, teams })
-          });
-          broadcast({ type: 'teamList', teams: teamListPayload({ players, teams }) });
-        } else {
-          if (player.teamId) return send(ws, { type: 'teamError', message: 'Leave your current team first.' });
-          const lookup = String(message.team || '').trim().toLowerCase();
-          const team = [...teams.values()].find(item => item.id.toLowerCase() === lookup || item.name.toLowerCase() === lookup);
-          if (!team) return send(ws, { type: 'teamError', message: 'Team not found. Use its name or code.' });
-          if (team.members.has(player.id)) {
-            player.teamId = team.id; player.teamName = team.name;
-            return send(ws, { type: 'teamUpdated', team: teamInfo(player), roster: teamRoster({ players, teams }, team.id), requests: teamRequestsPayload(team), teamList: teamListPayload({ players, teams }) });
-          }
-          const request = { id: `req-${nextId++}`, fromId: player.id, fromName: player.name, teamId: team.id, teamName: team.name };
-          team.pendingRequests = team.pendingRequests || [];
-          team.pendingRequests.push(request);
-          const leader = players.get(team.ownerId);
-          if (leader) {
-            send(leader.ws, { type: 'teamRequest', request, requester: { id: player.id, name: player.name }, teamList: teamListPayload({ players, teams }) });
-          }
-          send(ws, { type: 'teamRequestSent', teamId: team.id, teamName: team.name, message: `Join request sent to ${team.name}.` });
+      if (message.type === 'createTeam') {
+        const name = cleanTeamName(message.name);
+        if (!name) {
+          send(ws, { type: 'teamError', message: 'Enter a team name first.' });
+          return;
         }
-        broadcast({ type: 'playerUpdated', player: publicPlayer(player) });
+        const duplicate = [...teams.values()].some(team => team.name.toLowerCase() === name.toLowerCase());
+        if (duplicate) {
+          send(ws, { type: 'teamError', message: 'A team with that name already exists.' });
+          return;
+        }
+        removePlayerFromTeam(player);
+        const team = { id: `team-${nextTeamId++}`, name, members: new Set(), createdAt: Date.now() };
+        teams.set(team.id, team);
+        team.members.add(player.id);
+        player.teamId = team.id;
+        player.teamName = team.name;
+        updatePlayerTeam(player);
+        return;
       }
+
+      if (message.type === 'joinTeam') {
+        const requested = String(message.team || message.teamId || '').trim();
+        if (!requested) {
+          send(ws, { type: 'teamError', message: 'Choose a team to join.' });
+          return;
+        }
+        const wanted = teams.get(requested) || [...teams.values()].find(team => team.name.toLowerCase() === requested.toLowerCase());
+        if (!wanted) {
+          send(ws, { type: 'teamError', message: 'That team no longer exists. Refresh the team list.' });
+          sendTeamList(ws);
+          return;
+        }
+        if (wanted.members.size >= MAX_TEAM_MEMBERS && !wanted.members.has(player.id)) {
+          send(ws, { type: 'teamError', message: 'That team is full.' });
+          return;
+        }
+        if (player.teamId !== wanted.id) removePlayerFromTeam(player);
+        wanted.members.add(player.id);
+        player.teamId = wanted.id;
+        player.teamName = wanted.name;
+        updatePlayerTeam(player);
+        return;
+      }
+
+      if (message.type === 'leaveTeam') {
+        if (!removePlayerFromTeam(player)) {
+          send(ws, { type: 'teamError', message: 'You are not in a team.' });
+          return;
+        }
+        updatePlayerTeam(player);
+        return;
+      }
+
       if (message.type === 'state') {
         const x = Number(message.x);
         const y = Number(message.y);
@@ -403,121 +242,97 @@ wss.on('connection', ws => {
         if (Number.isFinite(x)) player.x = Math.max(0, Math.min(WORLD_W, x));
         if (Number.isFinite(y)) player.y = Math.max(0, Math.min(WORLD_H, y));
         if (Number.isFinite(angle)) player.angle = angle;
+        if (typeof message.command === 'string') player.command = String(message.command).slice(0, 16);
         if (Array.isArray(message.soldiers)) {
-          player.soldiers = message.soldiers.slice(0, 40).map(soldier => ({
-            id: String(soldier.id || '').slice(0, 40),
-            type: String(soldier.type || 'Recruit').slice(0, 30),
-            x: Math.max(0, Math.min(WORLD_W, Number(soldier.x) || player.x)),
-            y: Math.max(0, Math.min(WORLD_H, Number(soldier.y) || player.y)),
-            angle: Number(soldier.angle) || 0,
-            hp: Math.max(0, Number(soldier.hp) || 0),
-            maxHp: Math.max(1, Number(soldier.maxHp) || 1)
+          player.soldiers = message.soldiers.slice(0, 30).map(s => ({
+            id: String(s.id), type: String(s.type || 'Recruit').slice(0, 40),
+            x: Number(s.x) || 0, y: Number(s.y) || 0,
+            hp: Number(s.hp) || 0, maxHp: Number(s.maxHp) || 1, angle: Number(s.angle) || 0
           }));
         }
         broadcast({ type: 'playerUpdated', player: publicPlayer(player) }, player.id);
       }
-
-      if (message.type === 'worldRequest') {
-        send(ws, { type: 'worldSnapshot', players: snapshot(), builds: buildSnapshot(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
-      }
-
-      if (message.type === 'build' || message.type === 'buildPlaced') {
-        if (player.builds && player.builds.size >= MAX_BUILDS_PER_PLAYER) return;
-        const allowed = new Set(['wood','stone','turret','spike','heal_beacon','weapon_smith']);
-        const source = message.build && typeof message.build === 'object' ? message.build : message;
-        const kind = String(source.kind || '');
-        const x = Number(source.x), y = Number(source.y);
-        if (!allowed.has(kind) || !Number.isFinite(x) || !Number.isFinite(y)) return;
-        const radius = kind === 'weapon_smith' ? 25 : (kind === 'turret' ? 25 : 22);
-        const hp = kind === 'stone' ? 180 : kind === 'wood' ? 100 : kind === 'turret' ? 120 : kind === 'spike' ? 80 : kind === 'heal_beacon' ? 100 : 140;
-        const build = { id: `b${nextBuildId++}`, clientBuildId: String(source.id || ''), ownerId: player.id, ownerTeamId: player.teamId, kind, x: Math.max(0, Math.min(WORLD_W, x)), y: Math.max(0, Math.min(WORLD_H, y)), hp, maxHp: hp, radius };
-        builds.set(build.id, build);
-        player.builds.add(build.id);
-        broadcast({ type: 'buildAdded', build: publicBuild(build) });
-      }
-
-      if (message.type === 'buildRemove' || message.type === 'buildRemoved' || message.type === 'destroyBuild') {
-        const buildId = String(message.id || message.buildId || '');
-        const build = builds.get(buildId);
-        if (!build || build.ownerId !== player.id) return;
-        builds.delete(build.id);
-        player.builds.delete(build.id);
-        broadcast({ type: 'buildRemoved', id: build.id, ownerId: build.ownerId, clientBuildId: build.clientBuildId });
+      if ((message.type === 'build' || message.type === 'buildPlaced') && message.build && typeof message.build.kind === 'string') {
+        const b = message.build;
+        const x = Number(b.x), y = Number(b.y), hp = Number(b.hp), maxHp = Number(b.maxHp), radius = Number(b.radius);
+        if (![x, y, hp, maxHp, radius].every(Number.isFinite)) return;
+        if (x < 0 || x > WORLD_W || y < 0 || y > WORLD_H) return;
+        const kind = String(b.kind).slice(0, 32);
+        const id = `b${nextBuildId++}`;
+        const build = { id, ownerId: player.id, x, y, hp: Math.max(1, hp), maxHp: Math.max(1, maxHp), kind, radius: Math.max(1, Math.min(100, radius)) };
+        builds.set(id, build);
+        send(ws, { type: 'buildAdded', build: publicBuild(build) });
+        broadcast({ type: 'buildAdded', build: publicBuild(build) }, player.id);
       }
 
       if (message.type === 'buildDamage') {
-        const buildId = String(message.id || message.buildId || '');
-        const build = builds.get(buildId);
+        const id = String(message.id || message.buildId || '');
+        const build = builds.get(id);
         const damage = Number(message.damage);
-        const attacker = players.get(String(message.attackerId || player.id));
-        if (!build || !attacker || sameTeam(attacker, players.get(build.ownerId)) || !Number.isFinite(damage) || damage <= 0 || damage > 500) return;
+        if (!build || !Number.isFinite(damage) || damage <= 0 || damage > 500) return;
         build.hp = Math.max(0, build.hp - damage);
         if (build.hp <= 0) {
-          builds.delete(build.id);
-          const owner = players.get(build.ownerId);
-          if (owner) owner.builds.delete(build.id);
-          broadcast({ type: 'buildRemoved', id: build.id, ownerId: build.ownerId, clientBuildId: build.clientBuildId });
+          builds.delete(id);
+          broadcast({ type: 'buildRemoved', id });
         } else {
           broadcast({ type: 'buildUpdated', build: publicBuild(build) });
         }
       }
 
-      if (message.type === 'playerDamage') {
-        const target = players.get(String(message.targetId || ''));
-        const damage = Number(message.damage);
-        if (!target || target.id === player.id || sameTeam(player, target) || !Number.isFinite(damage) || damage <= 0 || damage > 250) return;
-        if (Math.hypot(target.x - player.x, target.y - player.y) > 950) return;
-        send(target.ws, { type: 'playerDamage', damage, from: publicPlayer(player) });
+      if (message.type === 'buildRemove' || message.type === 'buildRemoved' || message.type === 'destroyBuild') {
+        const id = String(message.id || message.buildId || '');
+        const build = builds.get(id);
+        if (!build || build.ownerId !== player.id) return;
+        builds.delete(id);
+        broadcast({ type: 'buildRemoved', id });
       }
 
-      if (message.type === 'interactPlayer' || message.type === 'playerInteract' || message.type === 'interact') {
+      if (message.type === 'interact' || message.type === 'interactPlayer' || message.type === 'playerInteract') {
         const targetId = String(message.targetId || '');
         const target = players.get(targetId);
         if (!target || target.id === player.id) return;
-        if (Math.hypot(target.x - player.x, target.y - player.y) > 140) return;
-        const action = String(message.action || 'interact').slice(0, 32);
-        send(target.ws, { type: 'playerInteraction', from: publicPlayer(player), action });
-        send(ws, { type: 'interactionConfirmed', target: publicPlayer(target), action });
+        const dx = target.x - player.x;
+        const dy = target.y - player.y;
+        if ((dx * dx) + (dy * dy) > 180 * 180) return;
+        send(target.ws, { type: 'playerInteraction', from: publicPlayer(player), fromId: player.id, fromName: player.name });
+      }
+
+      if (message.type === 'mapRequest') {
+        const now = Date.now();
+        if (now - lastMapResetAt < MAP_ROTATE_MS - 2000) return;
+        mapSeed = Number.isFinite(Number(message.seed)) ? Math.floor(Number(message.seed)) : now;
+        lastMapResetAt = now;
+        builds.clear();
+        broadcast({ type: 'mapReset', seed: mapSeed });
       }
     } catch (_) {}
   });
 
   ws.on('close', () => {
+    removePlayerFromTeam(player);
     players.delete(player.id);
     for (const [buildId, build] of builds) {
       if (build.ownerId === player.id) {
         builds.delete(buildId);
-        broadcast({ type: 'buildRemoved', id: buildId, ownerId: build.ownerId, clientBuildId: build.clientBuildId });
+        broadcast({ type: 'buildRemoved', id: buildId });
       }
     }
     broadcast({ type: 'playerLeft', id: player.id });
+    broadcastTeamList();
   });
 });
 
 setInterval(() => {
-  if (players.size) broadcast({ type: 'snapshot', players: snapshot(), builds: buildSnapshot(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
+  if (players.size) broadcast({ type: 'snapshot', players: snapshot(), builds: buildSnapshot(), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
 }, 100);
 
 setInterval(() => {
-  mapSeed = Math.floor(Math.random() * 2147483647);
+  mapSeed = Date.now();
   lastMapResetAt = Date.now();
   builds.clear();
-  broadcast({ type: 'mapReset', mapSeed, seed: mapSeed, mapRotateMs: MAP_ROTATE_MS });
+  broadcast({ type: 'mapReset', mapSeed, mapRotateMs: MAP_ROTATE_MS });
 }, MAP_ROTATE_MS);
 
-if (require.main === module) {
-  server.listen(PORT, HOST, () => {
-    console.log(`Palmon server running on ${HOST}:${PORT}`);
-  });
-}
-
-module.exports = {
-  createTeamState,
-  resolveTeamRequest,
-  removeMemberFromTeam,
-  teamListPayload,
-  teamRequestsPayload,
-  teamRoster,
-  leaveTeam,
-  state,
-};
+server.listen(PORT, HOST, () => {
+  console.log(`Palmon server running at http://localhost:${PORT}`);
+});

@@ -1,507 +1,169 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>iMsg - Web Chat</title>
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-
-        body {
-            display: flex;
-            height: 100vh;
-            background: radial-gradient(circle at top, #262b3d 0%, #181b2a 35%, #0d0f17 100%);
-            color: #ecf2ff;
-        }
-
-        .sidebar {
-            width: 260px;
-            background: rgba(20, 22, 31, 0.96);
-            display: flex;
-            flex-direction: column;
-            border-right: 1px solid rgba(255,255,255,0.06);
-            box-shadow: inset -1px 0 0 rgba(255,255,255,0.03);
-        }
-
-        .sidebar-header {
-            padding: 18px 18px 16px;
-            font-weight: 800;
-            font-size: 1.15rem;
-            border-bottom: 1px solid rgba(255,255,255,0.06);
-            color: #7aa2ff;
-            letter-spacing: 0.02em;
-        }
-
-        .channel-list {
-            list-style: none;
-            padding: 12px 10px;
-            overflow-y: auto;
-        }
-
-        .channel {
-            padding: 10px 12px;
-            margin-bottom: 6px;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            color: #dfe6ff;
-            font-weight: 600;
-        }
-
-        .channel:hover, .channel.active {
-            background: linear-gradient(135deg, rgba(122,162,255,0.18), rgba(122,162,255,0.08));
-            color: #ffffff;
-            box-shadow: inset 0 0 0 1px rgba(122,162,255,0.18);
-        }
-
-        .chat-area {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            background: linear-gradient(180deg, rgba(16,18,25,0.92), rgba(9,10,14,0.96));
-        }
-
-        .chat-header {
-            padding: 16px 20px;
-            background: rgba(28, 31, 40, 0.96);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid rgba(255,255,255,0.06);
-        }
-
-        .chat-header h2 {
-            font-size: 1.15rem;
-            letter-spacing: 0.02em;
-        }
-
-        .chat-actions {
-            display: flex;
-            gap: 10px;
-        }
-
-        .chat-actions button {
-            background: rgba(122,162,255,0.12);
-            border: 1px solid rgba(122,162,255,0.3);
-            color: #dfeaff;
-            border-radius: 10px;
-            padding: 9px 12px;
-            font-size: 0.95rem;
-            cursor: pointer;
-            font-weight: 700;
-        }
-
-        .chat-actions button:hover {
-            background: rgba(122,162,255,0.2);
-        }
-
-        .messages {
-            flex: 1;
-            padding: 18px 20px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            background-image: linear-gradient(rgba(255,255,255,0.015), rgba(255,255,255,0.015));
-        }
-
-        .message {
-            max-width: 72%;
-            padding: 11px 14px;
-            border-radius: 14px;
-            line-height: 1.5;
-            box-shadow: 0 6px 18px rgba(0,0,0,0.12);
-            word-break: break-word;
-        }
-
-        .message.received {
-            background: rgba(52, 58, 70, 0.96);
-            align-self: flex-start;
-            border-top-left-radius: 6px;
-        }
-
-        .message.sent {
-            background: linear-gradient(135deg, #3f9cff, #4c6fff);
-            color: white;
-            align-self: flex-end;
-            border-top-right-radius: 6px;
-        }
-
-        .timestamp {
-            font-size: 0.72rem;
-            color: rgba(236,242,255,0.7);
-            display: block;
-            text-align: right;
-            margin-top: 6px;
-        }
-
-        .input-area {
-            padding: 14px 18px 18px;
-            background: rgba(20,22,31,0.94);
-            display: flex;
-            gap: 10px;
-            border-top: 1px solid rgba(255,255,255,0.06);
-        }
-
-        .message-input {
-            flex: 1;
-            padding: 12px 15px;
-            border-radius: 12px;
-            border: 1px solid rgba(255,255,255,0.08);
-            background: rgba(255,255,255,0.06);
-            color: white;
-            font-size: 1rem;
-            outline: none;
-        }
-
-        .send-btn {
-            background: linear-gradient(135deg, #4b8dff, #4c6fff);
-            color: white;
-            border: none;
-            padding: 0 20px;
-            border-radius: 12px;
-            cursor: pointer;
-            font-weight: 700;
-            transition: transform 0.15s ease;
-        }
-
-        .send-btn:hover {
-            transform: translateY(-1px);
-        }
-
-        .auth-screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(8, 10, 16, 0.96); }
-        .auth-box { width: min(92vw, 390px); padding: 30px; background: rgba(31, 35, 47, 0.98); border: 1px solid rgba(122,162,255,0.25); border-radius: 18px; box-shadow: 0 18px 42px rgba(0,0,0,0.35); }
-        .auth-box h1 { color: #7aa2ff; margin-bottom: 8px; font-size: 2rem; }
-        .auth-box p, .auth-error { margin: 10px 0 18px; color: #b9c4e6; }
-        .auth-box input, .auth-box button, .channel-add input { width: 100%; padding: 12px; margin-top: 10px; border: 0; border-radius: 10px; }
-        .auth-box input, .channel-add input { background: rgba(255,255,255,0.05); color: white; outline: none; border: 1px solid rgba(255,255,255,0.08); }
-        .auth-box button, .channel-add button { background: linear-gradient(135deg, #4b8dff, #4c6fff); color: white; cursor: pointer; font-weight: 700; }
-        .auth-switch { background: transparent !important; color: #7aa2ff !important; border: 1px solid rgba(122,162,255,0.35) !important; }
-        .auth-error { color: #ff8e8e; min-height: 18px; }
-        .channel-add { padding: 10px; border-top: 1px solid rgba(255,255,255,0.06); }
-        .channel-add button { padding: 8px; }
-        .online-users { padding: 12px; border-top: 1px solid rgba(255,255,255,0.06); }
-        .online-users h3 { font-size: .8rem; color: #b9c4e6; margin-bottom: 8px; }
-        .online-user { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 8px 0; color: #ecf2ff; }
-        .online-user button { border: 0; background: transparent; color: #7aa2ff; cursor: pointer; }
-        .social-tools { padding: 12px; border-top: 1px solid rgba(255,255,255,0.06); }
-        .social-tools h3 { font-size: .8rem; color: #b9c4e6; margin-bottom: 8px; }
-        .social-tools form { display: grid; gap: 6px; margin-bottom: 12px; }
-        .social-tools input, .social-tools button { width: 100%; padding: 8px; border: 0; border-radius: 8px; }
-        .social-tools input { background: rgba(255,255,255,0.05); color: white; outline: none; border: 1px solid rgba(255,255,255,0.08); }
-        .social-tools button { background: linear-gradient(135deg, #4b8dff, #4c6fff); color: white; cursor: pointer; font-weight: 700; }
-        .friend-list { display: flex; flex-wrap: wrap; gap: 6px; color: #ecf2ff; font-size: .8rem; }
-        .friend-chip { padding: 5px 8px; background: rgba(122,162,255,0.12); border: 1px solid rgba(122,162,255,0.2); border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
-        .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #7aa2ff; display: inline-block; }
-        .status-dot.offline { background: #7c869d; }
-        .group-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
-        .group-item { padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); cursor: pointer; color: #edf4ff; }
-        .group-item.active { background: rgba(122,162,255,0.12); border-color: rgba(122,162,255,0.2); }
-        .call-panel { position: fixed; right: 26px; bottom: 26px; z-index: 6; width: min(92vw, 560px); padding: 16px; background: rgba(18,22,31,0.98); border: 1px solid rgba(122,162,255,0.4); border-radius: 18px; box-shadow: 0 18px 42px rgba(0,0,0,0.35); display: none; }
-        .call-topbar, .call-actions, .call-invite { display: flex; align-items: center; gap: 8px; }
-        .call-topbar { justify-content: space-between; margin-bottom: 12px; }
-        .call-invite { margin-bottom: 12px; }
-        .call-invite select { flex: 1; min-width: 0; padding: 9px; border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; background: #252a38; color: #ecf2ff; }
-        .call-actions button, .call-invite button { padding: 9px 12px; border: 1px solid rgba(122,162,255,0.3); background: rgba(122,162,255,0.14); color: #fff; cursor: pointer; border-radius: 9px; font-weight: 700; }
-        .call-actions button:hover, .call-invite button:hover { background: rgba(122,162,255,0.28); }
-        .call-actions .end-call { background: #d94b5b; border-color: #d94b5b; }
-        .call-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; max-height: 300px; overflow-y: auto; }
-        .call-tile { position: relative; min-height: 110px; overflow: hidden; border-radius: 12px; background: #0b0d12; border: 1px solid rgba(255,255,255,0.1); }
-        .call-tile video { width: 100%; height: 100%; min-height: 110px; object-fit: cover; display: block; }
-        .call-tile span { position: absolute; left: 8px; bottom: 7px; padding: 3px 7px; border-radius: 6px; background: rgba(0,0,0,0.65); color: #fff; font-size: .78rem; }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101522">
+  <meta name="color-scheme" content="dark">
+  <title>DisApp — Chat & Calls</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0c1019;--panel:#141b2a;--panel2:#192235;--line:#28344b;--text:#edf3ff;--muted:#9eabc3;--blue:#528bff;--blue2:#326de5;--green:#42cf91;--red:#f06475;--safe-bottom:env(safe-area-inset-bottom,0px);--safe-top:env(safe-area-inset-top,0px)}
+    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;min-height:100%;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}body{height:100dvh;overflow:hidden}button,input,select,textarea{font:inherit}button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.app{display:flex;width:100%;height:100%;min-height:0;background:radial-gradient(ellipse at top left,#1b2945 0,transparent 40%),var(--bg)}
+    .sidebar{width:300px;min-width:260px;display:flex;flex-direction:column;background:rgba(17,23,36,.97);border-right:1px solid var(--line);min-height:0;z-index:20}.brand{display:flex;align-items:center;justify-content:space-between;padding:18px 18px 15px;border-bottom:1px solid var(--line)}.brand-name{font-size:1.17rem;font-weight:850;letter-spacing:.02em;color:#91b5ff}.brand small{display:block;color:var(--muted);font-weight:500;font-size:.72rem;margin-top:3px}.side-scroll{overflow:auto;min-height:0;flex:1}.section{padding:14px 13px;border-bottom:1px solid rgba(255,255,255,.055)}.section-title{font-size:.71rem;letter-spacing:.12em;color:#8493af;font-weight:800;margin:0 0 10px 4px}.channel-list{list-style:none;padding:0;margin:0;display:grid;gap:4px}.channel{display:flex;align-items:center;gap:9px;padding:11px 12px;border-radius:10px;color:#cbd6eb;font-weight:650;font-size:.92rem;cursor:pointer}.channel:hover,.channel.active{background:#233452;color:white}.channel .hash{color:#7ea7ff}.field-stack{display:grid;gap:7px}.field-row{display:flex;gap:7px}.field-row>*{min-width:0}.text-field{width:100%;min-height:42px;padding:10px 12px;border:1px solid #34425d;border-radius:10px;background:#0f1624;color:var(--text);outline:none}.text-field:focus{border-color:#6c9cff;box-shadow:0 0 0 3px #528bff22}.primary,.quiet,.danger{border:1px solid transparent;border-radius:10px;padding:10px 12px;min-height:42px;font-weight:750;color:white}.primary{background:linear-gradient(135deg,var(--blue),var(--blue2))}.quiet{background:#24324b;border-color:#364966;color:#e4edff}.danger{background:#9f3447;border-color:#bc5263}.field-row .primary{white-space:nowrap}.online-users{display:grid;gap:8px}.online-user{display:flex;align-items:center;gap:8px;min-width:0}.user-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.87rem}.user-actions{display:flex;gap:4px}.mini-btn{border:1px solid #3a4a68;background:#202d44;color:#cfe0ff;border-radius:8px;padding:6px 8px;font-size:.74rem;font-weight:700;min-height:32px}.mini-btn:disabled{color:#8795ac}.presence{width:8px;height:8px;border-radius:50%;background:var(--green);flex:none}.presence.offline{background:#68758c}.friend-list{display:flex;flex-wrap:wrap;gap:6px}.friend-chip{font-size:.75rem;padding:6px 9px;border-radius:30px;border:1px solid #354768;background:#202d44;display:inline-flex;gap:6px;align-items:center}.group-list{display:grid;gap:6px;margin-top:9px}.group-item{padding:10px 11px;border-radius:9px;background:#1a2538;border:1px solid #2c3a53;color:#dce7ff;text-align:left}.group-item.active{border-color:#628fff;background:#223654}
+    .main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}.topbar{min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;background:rgba(20,27,42,.93);border-bottom:1px solid var(--line)}.top-left{display:flex;align-items:center;gap:11px;min-width:0}.topbar h1{font-size:1.04rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.connection{font-size:.72rem;color:var(--muted);white-space:nowrap}.connection::before{content:"";width:7px;height:7px;display:inline-block;border-radius:50%;background:#7d899d;margin-right:7px}.connection.online::before{background:var(--green)}.connection.bad::before{background:var(--red)}.top-actions{display:flex;gap:8px;flex:none}.top-actions button{min-height:42px}.menu-btn{display:none}.messages{flex:1;min-height:0;overflow:auto;padding:22px clamp(14px,3vw,34px);display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}.empty-state{margin:auto;text-align:center;color:var(--muted);max-width:360px;line-height:1.6}.message{max-width:min(76%,720px);padding:11px 14px;border-radius:15px;background:#202a3d;align-self:flex-start;line-height:1.48;overflow-wrap:anywhere;box-shadow:0 5px 16px #0002}.message.sent{align-self:flex-end;background:linear-gradient(140deg,#397ce8,#4b6ee5);color:white;border-bottom-right-radius:5px}.message.received{border-bottom-left-radius:5px}.message-text{white-space:pre-wrap}.timestamp{display:block;margin-top:6px;text-align:right;font-size:.69rem;opacity:.7}.input-area{display:flex;gap:9px;padding:13px 18px calc(13px + var(--safe-bottom));border-top:1px solid var(--line);background:#111827}.message-input{flex:1;min-width:0;min-height:48px;padding:12px 15px;border-radius:13px;border:1px solid #34425d;background:#0e1522;color:white;outline:none;font-size:1rem}.send-btn{min-width:82px}
+    .auth-screen{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:18px;background:#080d17ed}.auth-box{width:min(100%,410px);padding:29px;background:#172134;border:1px solid #344b70;border-radius:22px;box-shadow:0 24px 80px #0008}.auth-box h1{margin:0;color:#91b5ff;font-size:2rem}.auth-box p{color:var(--muted);margin:7px 0 18px}.auth-box .text-field{margin-top:10px;min-height:48px}.auth-box .primary,.auth-box .quiet{width:100%;margin-top:10px}.auth-error{color:#ff9ca7;min-height:21px;font-size:.86rem;margin-top:10px}.auth-note{font-size:.74rem;color:#8998b2;line-height:1.5;margin-top:16px}
+    .call-panel{position:fixed;z-index:60;right:18px;bottom:18px;width:min(660px,calc(100vw - 36px));max-height:min(78dvh,760px);display:none;flex-direction:column;gap:12px;padding:15px;background:#111a29;border:1px solid #49618a;border-radius:20px;box-shadow:0 22px 70px #000b;overflow:auto}.call-panel.visible{display:flex}.call-topbar{display:flex;justify-content:space-between;align-items:center;gap:10px}.call-status-wrap{min-width:0}.call-status{font-weight:800}.call-substatus{font-size:.76rem;color:var(--muted);margin-top:3px}.call-tools{display:flex;align-items:center;gap:7px}.call-invite{display:flex;gap:8px}.call-invite select{flex:1;min-width:0}.call-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;max-height:48dvh;overflow:auto}.call-tile{position:relative;min-height:150px;aspect-ratio:16/10;overflow:hidden;border-radius:13px;background:linear-gradient(140deg,#18263d,#090d15);border:1px solid #394863}.call-tile video{width:100%;height:100%;object-fit:cover;display:block;background:#090d15}.call-tile .tile-name{position:absolute;left:9px;bottom:9px;padding:5px 8px;border-radius:7px;background:#05080dc9;color:white;font-size:.75rem;max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.call-tile .tile-state{position:absolute;right:8px;top:8px;padding:4px 6px;border-radius:7px;background:#05080dc9;color:#dce7ff;font-size:.68rem}.local-avatar{position:absolute;inset:0;display:grid;place-items:center;color:#92b4fa;font-size:2rem;font-weight:850}.call-actions{display:flex;gap:8px;flex-wrap:wrap}.call-actions button{flex:1;min-width:100px}.call-actions .danger{flex:1.2}.incoming-box{display:none;position:fixed;z-index:80;left:50%;top:calc(16px + var(--safe-top));transform:translateX(-50%);width:min(92vw,420px);padding:15px;background:#1a2941;border:1px solid #7196dc;border-radius:16px;box-shadow:0 18px 60px #000b}.incoming-box.show{display:block}.incoming-actions{display:flex;gap:8px;margin-top:12px}.incoming-actions button{flex:1}.call-hint{font-size:.75rem;line-height:1.45;color:#aab9d2}.toast{position:fixed;z-index:110;left:50%;bottom:calc(22px + var(--safe-bottom));transform:translate(-50%,18px);opacity:0;pointer-events:none;max-width:calc(100vw - 30px);padding:11px 15px;border:1px solid #49618a;border-radius:11px;background:#1b2940;box-shadow:0 12px 35px #0009;color:#edf3ff;font-size:.84rem;text-align:center;transition:.2s}.toast.show{opacity:1;transform:translate(-50%,0)}.mobile-shade{display:none}
+    @media(max-width:900px){.sidebar{width:280px;min-width:260px}.online-user{flex-wrap:wrap}.user-actions{margin-left:16px}}
+    @media(max-width:700px){body{height:100dvh}.sidebar{position:fixed;z-index:45;left:0;top:0;bottom:0;width:min(88vw,330px);min-width:0;transform:translateX(-105%);transition:transform .22s ease;box-shadow:20px 0 50px #0008;padding-top:var(--safe-top)}body.sidebar-open .sidebar{transform:translateX(0)}.mobile-shade{display:block;position:fixed;inset:0;z-index:40;background:#0008;opacity:0;pointer-events:none;transition:opacity .2s}body.sidebar-open .mobile-shade{opacity:1;pointer-events:auto}.menu-btn{display:inline-flex;align-items:center;justify-content:center;width:42px;min-width:42px;padding:0;font-size:1.15rem}.topbar{min-height:62px;padding:9px 11px;padding-top:calc(9px + var(--safe-top))}.topbar h1{font-size:.97rem}.top-actions{gap:6px}.top-actions button{padding:8px 10px;min-height:40px;font-size:.83rem}.connection{font-size:.65rem}.messages{padding:15px 12px}.message{max-width:88%;font-size:.94rem}.input-area{padding:9px 10px calc(9px + var(--safe-bottom))}.message-input{min-height:46px;padding:10px 12px}.send-btn{min-width:64px;padding:0 12px}.call-panel{inset:0;width:100%;max-height:none;border:0;border-radius:0;padding:calc(12px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));gap:10px}.call-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;flex:1;align-content:start}.call-tile{min-height:135px;aspect-ratio:4/5}.call-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:3px}.call-actions .danger{grid-column:1/-1}.call-actions button{min-height:48px}.call-invite select,.call-invite button{min-height:44px}.auth-box{padding:25px 21px}.auth-box h1{font-size:1.8rem}}
+    @media(max-width:380px){.top-actions button{font-size:.75rem;padding:7px 8px}.call-grid{grid-template-columns:1fr 1fr}.call-tile{min-height:116px}.call-actions button{font-size:.82rem}}
+    @media(orientation:landscape) and (max-height:500px) and (max-width:900px){.call-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.call-tile{aspect-ratio:16/9;min-height:100px}.call-actions{grid-template-columns:repeat(4,minmax(0,1fr))}.call-actions .danger{grid-column:auto}.call-panel{overflow:auto}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+  </style>
 </head>
 <body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><div class="brand-name">DisApp <small>Community chat</small></div><button class="mini-btn" id="closeSidebar" aria-label="Close menu">✕</button></div>
+      <div class="side-scroll">
+        <section class="section"><h2 class="section-title">CHANNELS</h2><ul class="channel-list" id="channelList"></ul>
+          <form class="field-row" id="channelForm" style="margin-top:10px"><input class="text-field" id="newChannelInput" maxlength="30" placeholder="new-channel" aria-label="New channel"><button class="primary" type="submit">Add</button></form>
+        </section>
+        <section class="section"><h2 class="section-title">ONLINE NOW</h2><div class="online-users" id="onlineUsers"><span class="call-hint">Sign in to see who's online.</span></div></section>
+        <section class="section"><h2 class="section-title">FRIENDS</h2>
+          <form class="field-row" id="friendForm"><input class="text-field" id="friendUsernameInput" maxlength="24" placeholder="Username" autocomplete="off"><button class="primary" type="submit">Add</button></form>
+          <div class="friend-list" id="friendList" style="margin-top:10px"></div>
+        </section>
+        <section class="section"><h2 class="section-title">PRIVATE GROUPS</h2>
+          <form class="field-stack" id="groupForm"><input class="text-field" id="groupNameInput" maxlength="30" placeholder="Group name"><input class="text-field" id="groupMembersInput" placeholder="Friend usernames, comma separated"><button class="primary" type="submit">Create private group</button></form>
+          <div class="group-list" id="groupList"></div>
+        </section>
+      </div>
+    </aside>
+    <div class="mobile-shade" id="mobileShade"></div>
+    <main class="main">
+      <header class="topbar">
+        <div class="top-left"><button class="quiet menu-btn" id="menuButton" aria-label="Open menu">☰</button><div style="min-width:0"><h1 id="channelTitle"># general-chat</h1><div class="connection" id="connectionStatus">Connecting…</div></div></div>
+        <div class="top-actions"><button class="quiet" id="voiceCallButton">☎ Voice</button><button class="primary" id="videoCallButton">▣ Video</button></div>
+      </header>
+      <section class="messages" id="messageContainer" aria-live="polite"><div class="empty-state">Welcome to DisApp.<br>Sign in to start chatting.</div></section>
+      <form class="input-area" id="messageForm"><input id="messageInput" class="message-input" maxlength="2000" autocomplete="off" placeholder="Write a message…" aria-label="Message"><button class="primary send-btn" type="submit">Send</button></form>
+    </main>
+  </div>
 
-    <div class="auth-screen" id="authScreen">
-        <form class="auth-box" id="authForm">
-            <h1>DisApp</h1>
-            <p id="authSubtitle">Log in to continue</p>
-            <input id="usernameInput" required minlength="3" maxlength="24" placeholder="Username" autocomplete="username">
-            <input id="passwordInput" required minlength="6" type="password" placeholder="Password" autocomplete="current-password">
-            <div class="auth-error" id="authError"></div>
-            <button type="submit" id="authSubmit">Log in</button>
-            <button type="button" class="auth-switch" id="authSwitch">Create a new account</button>
-        </form>
-    </div>
+  <section class="auth-screen" id="authScreen">
+    <form class="auth-box" id="authForm">
+      <h1>DisApp</h1><p id="authSubtitle">Log in to your account</p>
+      <input class="text-field" id="usernameInput" required minlength="3" maxlength="24" placeholder="Username" autocomplete="username">
+      <input class="text-field" id="passwordInput" required minlength="6" type="password" placeholder="Password" autocomplete="current-password">
+      <div class="auth-error" id="authError" role="alert"></div>
+      <button class="primary" type="submit" id="authSubmit">Log in</button>
+      <button class="quiet" type="button" id="authSwitch">Create a new account</button>
+      <div class="auth-note">Your password is sent securely over HTTPS/WSS and is not saved in this browser. Use the same username and password on each device.</div>
+    </form>
+  </section>
 
-    <div class="sidebar">
-        <div class="sidebar-header">
-            DisApp Public
-        </div>
-        <ul class="channel-list">
-        
-            <li class="channel active" data-channel="general-chat"># general-chat</li>
-            <li class="channel" data-channel="coding-help"># coding-help</li>
-            <li class="channel" data-channel="voice-calls"># voice-calls</li>
-        </ul>
-        <div class="channel-add"><input id="newChannelInput" placeholder="new-channel"><button id="createChannelButton">+ Add channel</button></div>
-        <div class="online-users"><h3>ONLINE</h3><div id="onlineUsers"></div></div>
-        <div class="social-tools">
-            <h3>FRIENDS</h3>
-            <form id="friendForm">
-                <input id="friendUsernameInput" placeholder="username" autocomplete="off" maxlength="24">
-                <button type="submit">+ Add friend</button>
-            </form>
-            <div class="friend-list" id="friendList"></div>
-            <h3 style="margin-top:14px;">PRIVATE GROUP</h3>
-            <form id="groupForm">
-                <input id="groupNameInput" placeholder="group name" autocomplete="off" maxlength="30">
-                <input id="groupMembersInput" placeholder="friends, comma separated" autocomplete="off">
-                <button type="submit">Create private group</button>
-            </form>
-            <div class="group-list" id="groupList"></div>
-        </div>
-    </div>
+  <section class="call-panel" id="callPanel" aria-label="Call controls">
+    <div class="call-topbar"><div class="call-status-wrap"><div class="call-status" id="callStatus">Call</div><div class="call-substatus" id="callCount">Connecting…</div></div><div class="call-tools"><button class="mini-btn" id="flipCameraButton" type="button">↻ Flip</button><button class="mini-btn" id="minimiseCallButton" type="button">Hide</button></div></div>
+    <div class="call-invite"><select class="text-field" id="callParticipantSelect" aria-label="Choose someone to add"><option value="">Add someone to this call…</option></select><button class="quiet" id="addCallParticipantButton" type="button">Add</button></div>
+    <div class="call-grid" id="callGrid"><div class="call-tile" id="localTile"><div class="local-avatar" id="localAvatar">You</div><video id="localVideo" autoplay muted playsinline></video><span class="tile-name">You</span></div></div>
+    <div class="call-actions"><button class="quiet" id="muteButton" type="button">🎙 Mute</button><button class="quiet" id="videoButton" type="button">▣ Start video</button><button class="danger" id="endCallButton" type="button">☎ End call</button></div>
+    <div class="call-hint" id="callHint">Calls use your device's microphone and camera. For the most reliable calls across different networks, configure a TURN server in Render.</div>
+  </section>
+  <section class="incoming-box" id="incomingBox" role="dialog" aria-live="assertive"><strong id="incomingTitle">Incoming call</strong><div class="call-hint" id="incomingDescription" style="margin-top:5px">Someone is calling you.</div><div class="incoming-actions"><button class="danger" id="declineCallButton" type="button">Decline</button><button class="primary" id="acceptCallButton" type="button">Accept</button></div></section>
+  <div class="toast" id="toast" role="status"></div>
 
-    <div class="chat-area">
-        <div class="chat-header">
-            <h2 id="channelTitle"># general-chat</h2>
-            <div class="chat-actions">
-                <button onclick="startCall(false)">📞 Call</button>
-                <button onclick="startCall(true)">📹 Video</button>
-            </div>
-        </div>
+  <script>
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const messageContainer=$('messageContainer'), inputField=$('messageInput'), authScreen=$('authScreen'), authForm=$('authForm'), authError=$('authError'), callPanel=$('callPanel'), localVideo=$('localVideo'), callGrid=$('callGrid'), callParticipantSelect=$('callParticipantSelect');
+    const activeChannel={name:'general-chat'};
+    let socket=null, socketGeneration=0, reconnectTimer=null, reconnectDelay=1000, authMode='login', currentUser=null, users=[], friends=[], channelData=[];
+    let sessionCredentials=null, pendingAuth=null, localStream=null, microphoneEnabled=true, callVideoEnabled=false, facingMode='user';
+    const peers=new Map(), pendingCandidates=new Map();
+    let pendingIncoming=null, toastTimer=null, rtcConfig={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]};
 
-        <div class="messages" id="messageContainer" aria-live="polite">
-            <div class="message received">
-                Hey! Welcome to the new public app.
-                <span class="timestamp">10:00 AM</span>
-            </div>
-        </div>
+    function showToast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200)}
+    function setConnection(state,label){const el=$('connectionStatus');el.className='connection '+state;el.textContent=label}
+    function send(message){if(socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify(message));return true}return false}
+    function saveUsername(name){try{localStorage.setItem('disapp-username',name)}catch(_){}}
+    function formatTime(value){const date=new Date(value);return Number.isNaN(date.getTime())?'':date.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+    function renderMessage(message){const el=document.createElement('article');el.className='message '+(message.userId===socket?.clientId?'sent':'received');const body=document.createElement('div');body.className='message-text';body.textContent=message.text||'';const meta=document.createElement('span');meta.className='timestamp';meta.textContent=`${message.name||'Unknown'} · ${formatTime(message.timestamp)}`;el.append(body,meta);messageContainer.appendChild(el)}
+    function showMessages(messages){messageContainer.replaceChildren();(Array.isArray(messages)?messages:[]).forEach(renderMessage);messageContainer.scrollTop=messageContainer.scrollHeight}
+    function renderChannels(list){const root=$('channelList');root.replaceChildren();(list||[]).forEach(channel=>{const li=document.createElement('li');li.className='channel'+(channel.id===activeChannel.name?' active':'');li.tabIndex=0;li.setAttribute('role','button');const mark=document.createElement('span');mark.className='hash';mark.textContent=channel.private?'🔒':'#';const name=document.createElement('span');name.textContent=channel.name;li.append(mark,name);li.addEventListener('click',()=>switchChannel(channel.id));li.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();switchChannel(channel.id)}});root.appendChild(li)})}
+    function renderFriends(){const root=$('friendList');root.replaceChildren();if(!friends.length){root.textContent='No friends yet';return}friends.forEach(friend=>{const chip=document.createElement('span');chip.className='friend-chip';const dot=document.createElement('i');dot.className='presence '+(friend.online?'':'offline');const label=document.createElement('span');label.textContent=friend.username||friend;chip.append(dot,label);root.appendChild(chip)})}
+    function renderGroups(){const root=$('groupList');root.replaceChildren();const groups=(channelData||[]).filter(c=>c.private);if(!groups.length){const empty=document.createElement('div');empty.className='call-hint';empty.textContent='No private groups yet';root.appendChild(empty);return}groups.forEach(group=>{const button=document.createElement('button');button.type='button';button.className='group-item'+(group.id===activeChannel.name?' active':'');button.textContent='👥 '+group.name;button.onclick=()=>switchChannel(group.id);root.appendChild(button)})}
+    function normalizeFriends(list){return Array.isArray(list)?list.map(f=>typeof f==='string'?{username:f,online:false}:f):[]}
+    function renderUsers(){const root=$('onlineUsers');root.replaceChildren();const active=users.filter(u=>u.id!==socket?.clientId);if(!active.length){const empty=document.createElement('span');empty.className='call-hint';empty.textContent='Nobody else is in this channel right now.';root.appendChild(empty)}
+      active.forEach(user=>{const row=document.createElement('div');row.className='online-user';const dot=document.createElement('i');dot.className='presence';const label=document.createElement('span');label.className='user-name';label.textContent=user.name;const actions=document.createElement('div');actions.className='user-actions';const isFriend=friends.some(f=>(f.username||f).toLowerCase()===user.name.toLowerCase());const add=document.createElement('button');add.className='mini-btn';add.textContent=isFriend?'Friend':'+ Friend';add.disabled=isFriend;add.onclick=()=>send({type:'addFriend',username:user.name});const voice=document.createElement('button');voice.className='mini-btn';voice.textContent='☎';voice.title='Voice call';voice.setAttribute('aria-label','Voice call '+user.name);voice.onclick=()=>startCall(false,user);const video=document.createElement('button');video.className='mini-btn';video.textContent='▣';video.title='Video call';video.setAttribute('aria-label','Video call '+user.name);video.onclick=()=>startCall(true,user);actions.append(add,voice,video);row.append(dot,label,actions);root.appendChild(row)});
+      const selected=callParticipantSelect.value;callParticipantSelect.replaceChildren(new Option('Add someone to this call…',''));users.filter(u=>u.id!==socket?.clientId&&!peers.has(u.id)).forEach(u=>callParticipantSelect.add(new Option(u.name,u.id)));if([...callParticipantSelect.options].some(o=>o.value===selected))callParticipantSelect.value=selected;
+    }
+    function closeSidebar(){document.body.classList.remove('sidebar-open')}
+    $('menuButton').addEventListener('click',()=>document.body.classList.add('sidebar-open'));$('closeSidebar').addEventListener('click',closeSidebar);$('mobileShade').addEventListener('click',closeSidebar);
+    function switchChannel(channel){if(channel===activeChannel.name)return;if(!send({type:'switchChannel',channel}))showToast('Reconnecting…');closeSidebar()}
+    function connect(){if(socket&&[WebSocket.OPEN,WebSocket.CONNECTING].includes(socket.readyState))return;const generation=++socketGeneration;const protocol=location.protocol==='https:'?'wss:':'ws:';setConnection('','Connecting…');socket=new WebSocket(`${protocol}//${location.host}`);socket.onopen=()=>{if(generation!==socketGeneration)return;reconnectDelay=1000;setConnection('online','Connected');const credentials=pendingAuth||sessionCredentials;if(credentials){send({type:'auth',mode:credentials.mode||'login',username:credentials.username,password:credentials.password});pendingAuth=null}};
+      socket.onmessage=async event=>{let message;try{message=JSON.parse(event.data)}catch(_){return}await handleServerMessage(message)};
+      socket.onerror=()=>setConnection('bad','Connection issue');
+      socket.onclose=()=>{if(generation!==socketGeneration)return;setConnection('bad','Disconnected · reconnecting');if(currentUser){cleanupCall(true);const delay=reconnectDelay;reconnectDelay=Math.min(reconnectDelay*1.8,20000);clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connect,delay)}else{clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connect,5000)}};
+    }
+    async function handleServerMessage(message){
+      if(message.type==='authenticated'){socket.clientId=message.id;currentUser=message.user;const activeCredentials=sessionCredentials||pendingAuth;sessionCredentials=activeCredentials?{username:message.user.username,password:activeCredentials.password,mode:'login'}:null;pendingAuth=null;saveUsername(message.user.username);$('usernameInput').value=message.user.username;$('passwordInput').value='';authScreen.style.display='none';authError.textContent='';friends=normalizeFriends(message.friends);channelData=message.channels||[];activeChannel.name=message.channel||'general-chat';$('channelTitle').textContent=(channelData.find(c=>c.id===activeChannel.name)?.private?'🔒 ':'# ')+(channelData.find(c=>c.id===activeChannel.name)?.name||activeChannel.name);users=message.users||[];renderChannels(channelData);renderGroups();renderFriends();renderUsers();showMessages(message.messages||[]);setConnection('online','Connected');return}
+      if(message.type==='authError'){authError.textContent=message.message||'Could not sign in.';authScreen.style.display='grid';pendingAuth=null;sessionCredentials=null;currentUser=null;return}
+      if(message.type==='channelJoined'){activeChannel.name=message.channel;$('channelTitle').textContent=(channelData.find(c=>c.id===activeChannel.name)?.private?'🔒 ':'# ')+(channelData.find(c=>c.id===activeChannel.name)?.name||message.channel);users=message.users||[];showMessages(message.messages||[]);renderChannels(channelData);renderGroups();renderUsers();return}
+      if(message.type==='channelsUpdated'){channelData=message.channels||[];renderChannels(channelData);renderGroups();return}
+      if(message.type==='friendsUpdated'){friends=normalizeFriends(message.friends);renderFriends();renderUsers();return}
+      if(message.type==='error'){showToast(message.message||'Something went wrong.');return}
+      if(message.type==='message'){renderMessage(message.message);messageContainer.scrollTop=messageContainer.scrollHeight;return}
+      if(message.type==='userJoined'||message.type==='userUpdated'){users=users.filter(u=>u.id!==message.user.id).concat(message.user);renderUsers();return}
+      if(message.type==='userLeft'){users=users.filter(u=>u.id!==message.id);renderUsers();if(peers.has(message.id))removePeer(message.id,false);return}
+      if(message.type==='rtcDescription'){await handleDescription(message);return}
+      if(message.type==='iceCandidate'){await handleCandidate(message);return}
+      if(message.type==='callEnd'||message.type==='callReject'){removePeer(message.fromId,false);if(message.type==='callReject')showToast(`${message.fromName||'The user'} declined the call.`);return}
+    }
+    authForm.addEventListener('submit',event=>{event.preventDefault();authError.textContent='';const username=$('usernameInput').value.trim(),password=$('passwordInput').value;if(!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)){authError.textContent='Use 3–24 letters, numbers, dots, underscores or hyphens.';return}if(password.length<6){authError.textContent='Password must be at least 6 characters.';return}pendingAuth={username,password,mode:authMode};sessionCredentials=pendingAuth;if(socket?.readyState===WebSocket.OPEN){send({type:'auth',...pendingAuth});pendingAuth=null}else{connect();authError.textContent='Connecting…'}});
+    $('authSwitch').addEventListener('click',()=>{authMode=authMode==='login'?'create':'login';$('authSubmit').textContent=authMode==='login'?'Log in':'Create account';$('authSwitch').textContent=authMode==='login'?'Create a new account':'Back to log in';$('authSubtitle').textContent=authMode==='login'?'Log in to your account':'Create your DisApp account';$('passwordInput').autocomplete=authMode==='login'?'current-password':'new-password';authError.textContent=''});
+    try{$('usernameInput').value=localStorage.getItem('disapp-username')||''}catch(_){}
+    $('channelForm').addEventListener('submit',e=>{e.preventDefault();const input=$('newChannelInput');if(input.value.trim()){send({type:'createChannel',name:input.value.trim()});input.value='';closeSidebar()}});
+    $('friendForm').addEventListener('submit',e=>{e.preventDefault();const input=$('friendUsernameInput');if(input.value.trim()){send({type:'addFriend',username:input.value.trim()});input.value=''}});
+    $('groupForm').addEventListener('submit',e=>{e.preventDefault();const name=$('groupNameInput'),members=$('groupMembersInput');const list=members.value.split(',').map(v=>v.trim()).filter(Boolean);if(name.value.trim()&&list.length){send({type:'createPrivateGroup',name:name.value.trim(),members:list});name.value='';members.value=''}});
+    $('messageForm').addEventListener('submit',e=>{e.preventDefault();const text=inputField.value.trim();if(text&&send({type:'sendMessage',text})){inputField.value='';inputField.focus()}});
 
-        <div class="input-area">
-            <input type="text" id="messageInput" class="message-input" placeholder="Type a message..." onkeypress="handleKeyPress(event)">
-            <button class="send-btn" onclick="sendMessage()">Send</button>
-        </div>
-    </div>
-
-    <div class="call-panel" id="callPanel">
-        <div class="call-topbar"><strong id="callStatus">Call</strong><span id="callCount">0 people</span></div>
-        <div class="call-invite"><select id="callParticipantSelect"><option value="">Add someone to this call...</option></select><button onclick="addCallParticipant()">+ Add</button></div>
-        <div class="call-grid" id="callGrid"><div class="call-tile" id="localTile"><video id="localVideo" autoplay muted playsinline></video><span>You</span></div></div>
-        <div class="call-actions"><button id="muteButton" onclick="toggleMute()">🎙️ Mute</button><button id="videoButton" onclick="toggleVideo()">📹 Turn video off</button><button class="end-call" onclick="endCall()">☎ End call</button></div>
-    </div>
-
-    <script>
-        const messageContainer = document.getElementById('messageContainer');
-        const inputField = document.getElementById('messageInput');
-        const channelTitle = document.getElementById('channelTitle');
-        const authScreen = document.getElementById('authScreen');
-        const authForm = document.getElementById('authForm');
-        const authError = document.getElementById('authError');
-        const authSwitch = document.getElementById('authSwitch');
-        const onlineUsers = document.getElementById('onlineUsers');
-        const friendList = document.getElementById('friendList');
-        const groupList = document.getElementById('groupList');
-        const callPanel = document.getElementById('callPanel');
-        const localVideo = document.getElementById('localVideo');
-        const activeChannel = { name: 'general-chat' };
-        let socket; let authMode = 'login'; let currentUser; let users = []; let friends = []; let localStream; let callVideoEnabled = false; let microphoneEnabled = true; let peers = new Map(); let pendingCandidates = new Map(); let pendingAuth = null; let channelData = [];
-        const callGrid = document.getElementById('callGrid');
-        const callParticipantSelect = document.getElementById('callParticipantSelect');
-
-        function saveSession(account) {
-            if (!account) return localStorage.removeItem('imsg-session');
-            localStorage.setItem('imsg-session', JSON.stringify(account));
-        }
-
-        function restoreSession() {
-            const stored = localStorage.getItem('imsg-session');
-            if (!stored) return null;
-            try {
-                const parsed = JSON.parse(stored);
-                if (parsed && parsed.username && parsed.password) return parsed;
-            } catch (_) {}
-            return null;
-        }
-
-        function send(message) { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message)); }
-        function formatTime(timestamp) { return new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
-        function renderMessage(message) {
-            const element = document.createElement('div'); element.className = `message ${message.userId === socket?.clientId ? 'sent' : 'received'}`; element.textContent = message.text;
-            const timestamp = document.createElement('span'); timestamp.className = 'timestamp'; timestamp.textContent = `${message.name} · ${formatTime(message.timestamp)}`; element.appendChild(timestamp); messageContainer.appendChild(element);
-        }
-        function showMessages(messages) { messageContainer.replaceChildren(); messages.forEach(renderMessage); messageContainer.scrollTop = messageContainer.scrollHeight; }
-        function renderFriends() {
-            friendList.replaceChildren();
-            if (!friends.length) { friendList.textContent = 'No friends yet'; return; }
-            friends.forEach(friend => {
-                const chip = document.createElement('span');
-                chip.className = 'friend-chip';
-                const dot = document.createElement('span');
-                dot.className = `status-dot ${friend.online ? '' : 'offline'}`;
-                const label = document.createElement('span');
-                label.textContent = friend.username || friend;
-                chip.append(dot, label);
-                friendList.appendChild(chip);
-            });
-        }
-        function renderGroups(list = channelData) {
-            groupList.replaceChildren();
-            const groups = (list || []).filter(channel => channel.private);
-            if (!groups.length) {
-                const empty = document.createElement('div');
-                empty.className = 'group-item';
-                empty.textContent = 'No private groups yet';
-                groupList.appendChild(empty);
-                return;
-            }
-            groups.forEach(group => {
-                const item = document.createElement('div');
-                item.className = `group-item ${group.id === activeChannel.name ? 'active' : ''}`;
-                item.textContent = `👥 ${group.name}`;
-                item.onclick = () => switchChannel(group.id);
-                groupList.appendChild(item);
-            });
-        }
-        function normalizeFriendList(list) {
-            if (!Array.isArray(list)) return [];
-            return list.map(friend => typeof friend === 'string' ? { username: friend, online: false } : friend);
-        }
-        function renderUsers() {
-            onlineUsers.replaceChildren();
-            const selectedParticipant = callParticipantSelect.value;
-            callParticipantSelect.replaceChildren(new Option('Add someone to this call...', ''));
-            users.filter(user => user.id !== socket?.clientId && !peers.has(user.id)).forEach(user => callParticipantSelect.add(new Option(user.name, user.id)));
-            if ([...callParticipantSelect.options].some(option => option.value === selectedParticipant)) callParticipantSelect.value = selectedParticipant;
-            const visibleUsers = users.filter(user => user.id !== socket?.clientId);
-            visibleUsers.forEach(user => {
-                const row = document.createElement('div'); row.className = 'online-user';
-                const label = document.createElement('span');
-                label.textContent = user.name;
-                const actions = document.createElement('div');
-                const addBtn = document.createElement('button');
-                const isFriend = Array.isArray(friends) && friends.some(friend => (friend.username || friend).toLowerCase() === user.name.toLowerCase() || (typeof friend === 'object' && friend.id && friend.id.toLowerCase() === user.name.toLowerCase()));
-                addBtn.textContent = isFriend ? 'Friend' : '+ Friend';
-                addBtn.disabled = isFriend;
-                addBtn.onclick = () => send({ type: 'addFriend', username: user.name });
-                const callBtn = document.createElement('button'); callBtn.textContent = 'Call'; callBtn.onclick = () => startCall(false, user);
-                const videoBtn = document.createElement('button'); videoBtn.textContent = 'Video'; videoBtn.onclick = () => startCall(true, user);
-                actions.append(addBtn, callBtn, videoBtn); row.append(label, actions); onlineUsers.appendChild(row);
-            });
-        }
-        function renderChannels(list) {
-            const channelList = document.querySelector('.channel-list'); channelList.replaceChildren(); list.forEach(channel => { const item = document.createElement('li'); item.className = `channel ${channel.id === activeChannel.name ? 'active' : ''}`; item.dataset.channel = channel.id; item.textContent = `${channel.private ? '🔒' : '#'} ${channel.name}`; item.onclick = () => switchChannel(channel.id); channelList.appendChild(item); });
-        }
-        function switchChannel(channel) { if (channel === activeChannel.name) return; send({ type: 'switchChannel', channel }); }
-        function connect() {
-            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; socket = new WebSocket(`${protocol}//${location.host}`);
-            socket.onopen = () => {
-                if (pendingAuth) {
-                    const { username, password, mode } = pendingAuth;
-                    send({ type: 'auth', mode: mode || authMode, username, password });
-                    pendingAuth = null;
-                }
-            };
-            socket.onmessage = event => { let message; try { message = JSON.parse(event.data); } catch (_) { return; }
-                if (message.type === 'authenticated') {
-                    socket.clientId = message.id; currentUser = message.user;
-                    friends = normalizeFriendList(message.friends || []);
-                    channelData = message.channels || [];
-                    saveSession({ username: message.user.username, password: document.getElementById('usernameInput')?.value || '' });
-                    authScreen.style.display = 'none';
-                    renderChannels(message.channels); renderGroups(message.channels); users = message.users || []; showMessages(message.messages || []); renderFriends(); renderUsers();
-                }
-                if (message.type === 'authError') authError.textContent = message.message;
-                if (message.type === 'channelJoined') { activeChannel.name = message.channel; channelTitle.textContent = `# ${message.channel}`; showMessages(message.messages || []); users = message.users || []; renderUsers(); }
-                if (message.type === 'channelsUpdated') { channelData = message.channels || []; renderChannels(message.channels); renderGroups(message.channels); }
-                if (message.type === 'friendsUpdated') { friends = normalizeFriendList(message.friends || []); renderFriends(); renderUsers(); }
-                if (message.type === 'error') alert(message.message);
-                if (message.type === 'message') { renderMessage(message.message); messageContainer.scrollTop = messageContainer.scrollHeight; }
-                if (message.type === 'userJoined' || message.type === 'userUpdated') { users = users.filter(user => user.id !== message.user.id).concat(message.user); renderUsers(); }
-                if (message.type === 'userLeft') { users = users.filter(user => user.id !== message.id); renderUsers(); }
-                handleCallMessage(message);
-            };
-            socket.onclose = () => { if (currentUser) setTimeout(connect, 1500); };
-        }
-        authForm.onsubmit = event => {
-            event.preventDefault();
-            authError.textContent = '';
-            const username = document.getElementById('usernameInput').value.trim();
-            const password = document.getElementById('passwordInput').value;
-            pendingAuth = { username, password, mode: authMode };
-            saveSession({ username, password });
-            if (socket?.readyState === WebSocket.OPEN) {
-                send({ type: 'auth', mode: authMode, username, password });
-                pendingAuth = null;
-            }
-        };
-        authSwitch.onclick = () => { authMode = authMode === 'login' ? 'create' : 'login'; document.getElementById('authSubmit').textContent = authMode === 'login' ? 'Log in' : 'Create account'; authSwitch.textContent = authMode === 'login' ? 'Create a new account' : 'Back to log in'; document.getElementById('passwordInput').autocomplete = authMode === 'login' ? 'current-password' : 'new-password'; };
-        document.getElementById('createChannelButton').onclick = () => { const input = document.getElementById('newChannelInput'); if (input.value.trim()) { send({ type: 'createChannel', name: input.value }); input.value = ''; } };
-        document.getElementById('friendForm').onsubmit = event => { event.preventDefault(); const input = document.getElementById('friendUsernameInput'); if (input.value.trim()) { send({ type: 'addFriend', username: input.value.trim() }); input.value = ''; } };
-        document.getElementById('groupForm').onsubmit = event => { event.preventDefault(); const name = document.getElementById('groupNameInput'); const members = document.getElementById('groupMembersInput'); const memberNames = members.value.split(',').map(value => value.trim()).filter(Boolean); if (name.value.trim() && memberNames.length) { send({ type: 'createPrivateGroup', name: name.value.trim(), members: memberNames }); name.value = ''; members.value = ''; } };
-        function sendMessage() { const text = inputField.value.trim(); if (text) { send({ type: 'sendMessage', text }); inputField.value = ''; } }
-        function handleKeyPress(event) { if (event.key === 'Enter') sendMessage(); }
-
-        function showCallPanel() { callPanel.style.display = 'block'; updateCallStatus(); }
-        function updateCallStatus() {
-            const count = peers.size;
-            document.getElementById('callCount').textContent = `${count} participant${count === 1 ? '' : 's'}`;
-            document.getElementById('callStatus').textContent = count ? 'Call in progress' : 'Starting call...';
-        }
-        function addRemoteTile(targetId, name, stream) {
-            let tile = document.getElementById(`call-tile-${targetId}`);
-            if (!tile) {
-                tile = document.createElement('div'); tile.className = 'call-tile'; tile.id = `call-tile-${targetId}`;
-                const video = document.createElement('video'); video.autoplay = true; video.playsInline = true; tile.appendChild(video);
-                const label = document.createElement('span'); label.textContent = name; tile.appendChild(label); callGrid.appendChild(tile);
-            }
-            tile.querySelector('video').srcObject = stream;
-        }
-        function makePeer(target) {
-            const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-            peers.set(target.id, { peer: pc, name: target.name }); pendingCandidates.set(target.id, []);
-            pc.onicecandidate = event => event.candidate && send({ type: 'iceCandidate', targetId: target.id, candidate: event.candidate });
-            pc.ontrack = event => { addRemoteTile(target.id, target.name, event.streams[0]); updateCallStatus(); };
-            pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) removePeer(target.id, true); };
-            renderUsers(); updateCallStatus(); return pc;
-        }
-        async function ensureLocalMedia(video) {
-            if (!localStream) localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: !!video });
-            if (video && !localStream.getVideoTracks().length) {
-                const camera = await navigator.mediaDevices.getUserMedia({ video: true });
-                camera.getVideoTracks().forEach(track => { localStream.addTrack(track); peers.forEach(({ peer }) => peer.addTrack(track, localStream)); });
-            }
-            callVideoEnabled = !!localStream.getVideoTracks().some(track => track.enabled);
-            microphoneEnabled = localStream.getAudioTracks().some(track => track.enabled);
-            localVideo.srcObject = localStream; showCallPanel(); updateCallButtons();
-        }
-        async function startCall(video, user) {
-            const target = user || users.find(item => item.id !== socket?.clientId && !peers.has(item.id));
-            if (!target) return alert('No other users are available.');
-            try { await ensureLocalMedia(video); const pc = makePeer(target); localStream.getTracks().forEach(track => pc.addTrack(track, localStream)); const offer = await pc.createOffer(); await pc.setLocalDescription(offer); send({ type: 'callOffer', targetId: target.id, offer, video: callVideoEnabled }); } catch (_) { alert('Camera or microphone permission is required.'); endCall(); }
-        }
-        function addCallParticipant() { const target = users.find(user => user.id === callParticipantSelect.value); if (target) startCall(callVideoEnabled, target); callParticipantSelect.value = ''; }
-        async function handleCallMessage(message) {
-            if (message.type === 'callOffer') {
-                if (peers.has(message.fromId) || !confirm(`${message.fromName} is calling. Accept?`)) { if (!peers.has(message.fromId)) send({ type: 'callEnd', targetId: message.fromId }); return; }
-                try { await ensureLocalMedia(message.video); const target = { id: message.fromId, name: message.fromName }; const pc = makePeer(target); localStream.getTracks().forEach(track => pc.addTrack(track, localStream)); await pc.setRemoteDescription(message.offer); for (const candidate of pendingCandidates.get(target.id) || []) await pc.addIceCandidate(candidate); pendingCandidates.set(target.id, []); const answer = await pc.createAnswer(); await pc.setLocalDescription(answer); send({ type: 'callAnswer', targetId: target.id, answer }); } catch (_) { alert('Camera or microphone permission is required.'); removePeer(message.fromId); }
-            }
-            if (message.type === 'callAnswer' && peers.has(message.fromId)) { const entry = peers.get(message.fromId); await entry.peer.setRemoteDescription(message.answer); for (const candidate of pendingCandidates.get(message.fromId) || []) await entry.peer.addIceCandidate(candidate); pendingCandidates.set(message.fromId, []); updateCallStatus(); }
-            if (message.type === 'iceCandidate' && peers.has(message.fromId)) { const entry = peers.get(message.fromId); if (entry.peer.remoteDescription) { try { await entry.peer.addIceCandidate(message.candidate); } catch (_) {} } else pendingCandidates.get(message.fromId).push(message.candidate); }
-            if (message.type === 'callEnd') removePeer(message.fromId);
-        }
-        function removePeer(targetId, notify = false) { const entry = peers.get(targetId); if (!entry) return; if (notify) send({ type: 'callEnd', targetId }); entry.peer.close(); peers.delete(targetId); pendingCandidates.delete(targetId); document.getElementById(`call-tile-${targetId}`)?.remove(); renderUsers(); updateCallStatus(); if (!peers.size) endCall(true); }
-        function updateCallButtons() { document.getElementById('muteButton').textContent = microphoneEnabled ? '🎙️ Mute' : '🔇 Unmute'; document.getElementById('videoButton').textContent = callVideoEnabled ? '📹 Turn video off' : '📹 Turn video on'; }
-        function toggleMute() { microphoneEnabled = !microphoneEnabled; localStream?.getAudioTracks().forEach(track => { track.enabled = microphoneEnabled; }); updateCallButtons(); }
-        async function toggleVideo() { try { if (!localStream) return; if (!localStream.getVideoTracks().length) await ensureLocalMedia(true); localStream.getVideoTracks().forEach(track => { track.enabled = !callVideoEnabled; }); callVideoEnabled = !callVideoEnabled; updateCallButtons(); } catch (_) { alert('Camera permission is required.'); } }
-        function endCall(remote = false) { if (!remote) peers.forEach((_, targetId) => send({ type: 'callEnd', targetId })); peers.forEach(({ peer }) => peer.close()); peers.clear(); pendingCandidates.clear(); localStream?.getTracks().forEach(track => track.stop()); localStream = null; localVideo.srcObject = null; callGrid.querySelectorAll('.call-tile:not(#localTile)').forEach(tile => tile.remove()); callPanel.style.display = 'none'; renderUsers(); }
-
-        const saved = restoreSession();
-        if (saved) {
-            document.getElementById('usernameInput').value = saved.username || '';
-            document.getElementById('passwordInput').value = saved.password || '';
-            pendingAuth = { username: saved.username, password: saved.password, mode: 'login' };
-        }
-
-        connect();
-    </script>
-
+    async function loadRtcConfig(){try{const response=await fetch('/api/rtc-config',{cache:'no-store'});if(response.ok){const config=await response.json();if(Array.isArray(config.iceServers)&&config.iceServers.length)rtcConfig=config.iceServers.length?{iceServers:config.iceServers}:rtcConfig;$('callHint').textContent=config.turnConfigured?'TURN relay configured. The app can use a relay when a direct device-to-device path is blocked.':'STUN is enabled. For the most reliable calls across mobile networks and strict Wi-Fi, add TURN settings to Render.'}}catch(_){}}
+    function showCallPanel(){callPanel.classList.add('visible');updateCallStatus()}
+    function updateCallStatus(){const count=peers.size;$('callCount').textContent=count?`${count+1} participant${count===0?'':'s'} · ${count} connected peer${count===1?'':'s'}`:'Waiting for the other person…';$('callStatus').textContent=count?'Call in progress':'Calling…';$('localAvatar').style.display=callVideoEnabled?'none':'grid';$('localVideo').style.display=callVideoEnabled?'block':'none';$('muteButton').textContent=microphoneEnabled?'🎙 Mute':'🔇 Unmute';$('videoButton').textContent=callVideoEnabled?'▣ Turn video off':'▣ Start video';$('flipCameraButton').style.display=callVideoEnabled?'inline-block':'none'}
+    function makePeer(target){if(peers.has(target.id))return peers.get(target.id);const pc=new RTCPeerConnection(rtcConfig);const entry={pc,name:target.name,polite:String(socket.clientId)>String(target.id),makingOffer:false,ignoreOffer:false,isSettingRemoteAnswerPending:false,negotiationBusy:false};peers.set(target.id,entry);if(!pendingCandidates.has(target.id))pendingCandidates.set(target.id,[]);
+      pc.onicecandidate=event=>{if(event.candidate)send({type:'iceCandidate',targetId:target.id,candidate:event.candidate})};
+      pc.ontrack=event=>{const stream=event.streams?.[0]||new MediaStream([event.track]);addRemoteTile(target.id,target.name,stream)};
+      pc.onnegotiationneeded=async()=>{if(entry.negotiationBusy||entry.makingOffer)return;try{entry.makingOffer=true;await pc.setLocalDescription();send({type:'rtcDescription',targetId:target.id,description:pc.localDescription,video:callVideoEnabled})}catch(error){console.warn('Negotiation failed',error);showToast('Could not negotiate the call. Try ending and calling again.')}finally{entry.makingOffer=false}};
+      pc.onconnectionstatechange=()=>{const tile=$(`call-tile-${target.id}`);if(tile){const state=pc.connectionState;const badge=tile.querySelector('.tile-state');if(badge)badge.textContent=state==='connected'?'Connected':state==='connecting'?'Connecting':state==='disconnected'?'Reconnecting…':state}updateCallStatus();if(pc.connectionState==='failed'){try{pc.restartIce()}catch(_){removePeer(target.id,true)}}};
+      renderUsers();showCallPanel();updateCallStatus();return entry;
+    }
+    function addLocalTracks(entry){if(!localStream)return;const senders=entry.pc.getSenders();localStream.getTracks().filter(track=>track.kind==='audio'||(track.kind==='video'&&callVideoEnabled)).forEach(track=>{if(!senders.some(s=>s.track?.id===track.id))entry.pc.addTrack(track,localStream)})}
+    async function ensureLocalMedia(withVideo){if(!navigator.mediaDevices?.getUserMedia)throw new Error('Media devices are unavailable. Open the app using HTTPS in a supported browser.');if(!localStream)localStream=new MediaStream();
+      if(!localStream.getAudioTracks().length){const audio=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});audio.getAudioTracks().forEach(track=>{track.enabled=microphoneEnabled;localStream.addTrack(track)})}
+      if(withVideo){if(!localStream.getVideoTracks().length){const camera=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facingMode},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}}});camera.getVideoTracks().forEach(track=>{track.enabled=true;localStream.addTrack(track)})}else{localStream.getVideoTracks().forEach(track=>{track.enabled=true})}callVideoEnabled=true;peers.forEach(entry=>addLocalTracks(entry))}
+      localVideo.srcObject=localStream;localVideo.muted=true;localVideo.playsInline=true;localVideo.play().catch(()=>{});updateCallStatus();
+    }
+    function getCallTarget(user){if(user)return user;const selected=users.find(u=>u.id===callParticipantSelect.value);return selected||users.find(u=>u.id!==socket?.clientId&&!peers.has(u.id))}
+    async function startCall(video,user){if(!socket||socket.readyState!==WebSocket.OPEN){showToast('Reconnecting to the chat server…');return}const target=getCallTarget(user);if(!target){showToast('Nobody else is online in this channel. Choose an online person first.');return}if(peers.has(target.id)){showToast('You are already connected to that person.');showCallPanel();return}try{await ensureLocalMedia(!!video);const entry=makePeer(target);addLocalTracks(entry);$('callHint').textContent='Connecting peer-to-peer. Keep this screen open while the call connects.'}catch(error){console.error(error);showToast(error.message||'Microphone or camera permission was not granted.');if(!peers.size)cleanupCall(true)}}
+    function addRemoteTile(id,name,stream){let tile=$(`call-tile-${id}`);if(!tile){tile=document.createElement('div');tile.className='call-tile';tile.id=`call-tile-${id}`;const video=document.createElement('video');video.autoplay=true;video.playsInline=true;video.setAttribute('playsinline','');const avatar=document.createElement('div');avatar.className='local-avatar remote-avatar';avatar.textContent=(name||'?').slice(0,1).toUpperCase();const label=document.createElement('span');label.className='tile-name';label.textContent=name;const state=document.createElement('span');state.className='tile-state';state.textContent=peers.get(id)?.pc.connectionState==='connected'?'Connected':'Connecting…';tile.append(avatar,video,label,state);callGrid.appendChild(tile)}const video=tile.querySelector('video');const avatar=tile.querySelector('.remote-avatar');if(video.srcObject!==stream){video.srcObject=stream;video.play().catch(()=>showToast('Tap the remote video to enable audio playback.'))}const hasVideo=stream.getVideoTracks().some(track=>track.readyState==='live'&&track.enabled);video.style.display=hasVideo?'block':'none';avatar.style.display=hasVideo?'none':'grid';stream.getVideoTracks().forEach(track=>{track.onunmute=()=>{video.style.display='block';avatar.style.display='none'};track.onmute=()=>{video.style.display='none';avatar.style.display='grid'}});updateCallStatus()}
+    async function handleDescription(message){const description=message.description;if(!description||!['offer','answer'].includes(description.type))return;let entry=peers.get(message.fromId);
+      if(!entry&&description.type==='offer'){pendingIncoming=message;$('incomingTitle').textContent=`${message.fromName||'Someone'} is calling`;const wantsVideo=message.video===true||/m=video/.test(description.sdp||'');message.video=wantsVideo;$('incomingDescription').textContent=wantsVideo?'Incoming video call':'Incoming voice call';$('incomingBox').classList.add('show');return}
+      if(!entry)return;const pc=entry.pc;const readyForOffer=!entry.makingOffer&&(pc.signalingState==='stable'||entry.isSettingRemoteAnswerPending);const offerCollision=description.type==='offer'&&!readyForOffer;entry.ignoreOffer=!entry.polite&&offerCollision;if(entry.ignoreOffer)return;
+      try{entry.isSettingRemoteAnswerPending=description.type==='answer';await pc.setRemoteDescription(description);entry.isSettingRemoteAnswerPending=false;const queued=pendingCandidates.get(message.fromId)||[];for(const candidate of queued){try{await pc.addIceCandidate(candidate)}catch(error){if(!entry.ignoreOffer)console.warn('ICE candidate rejected',error)}}pendingCandidates.set(message.fromId,[]);if(description.type==='offer'){await pc.setLocalDescription();send({type:'rtcDescription',targetId:message.fromId,description:pc.localDescription})}}catch(error){entry.isSettingRemoteAnswerPending=false;console.warn('Remote description failed',error);showToast('Call setup failed. Please try again.')}
+    }
+    async function handleCandidate(message){const candidate=message.candidate;if(!candidate)return;const entry=peers.get(message.fromId);if(!entry){const queued=pendingCandidates.get(message.fromId)||[];queued.push(candidate);pendingCandidates.set(message.fromId,queued);return}if(entry.pc.remoteDescription){try{await entry.pc.addIceCandidate(candidate)}catch(error){if(!entry.ignoreOffer)console.warn('ICE candidate failed',error)}}else{const queued=pendingCandidates.get(message.fromId)||[];queued.push(candidate);pendingCandidates.set(message.fromId,queued)}}
+    $('acceptCallButton').addEventListener('click',async()=>{const message=pendingIncoming;if(!message)return;$('incomingBox').classList.remove('show');pendingIncoming=null;try{await ensureLocalMedia(!!message.video);const entry=makePeer({id:message.fromId,name:message.fromName||'Caller'});entry.negotiationBusy=true;await entry.pc.setRemoteDescription(message.description);const queued=pendingCandidates.get(message.fromId)||[];for(const candidate of queued){try{await entry.pc.addIceCandidate(candidate)}catch(_){}}pendingCandidates.set(message.fromId,[]);addLocalTracks(entry);await entry.pc.setLocalDescription();send({type:'rtcDescription',targetId:message.fromId,description:entry.pc.localDescription,video:callVideoEnabled});entry.negotiationBusy=false;$('callHint').textContent='You are in a peer-to-peer call.'}catch(error){console.error(error);const failed=peers.get(message.fromId);if(failed)failed.negotiationBusy=false;send({type:'callReject',targetId:message.fromId});removePeer(message.fromId,false);showToast(error.message||'Could not start the call. Check microphone/camera permissions.')}});
+    $('declineCallButton').addEventListener('click',()=>{if(pendingIncoming)send({type:'callReject',targetId:pendingIncoming.fromId});pendingIncoming=null;$('incomingBox').classList.remove('show')});
+    function removePeer(id,notify){const entry=peers.get(id);if(!entry)return;if(notify)send({type:'callEnd',targetId:id});try{entry.pc.close()}catch(_){}peers.delete(id);pendingCandidates.delete(id);$(`call-tile-${id}`)?.remove();renderUsers();if(!peers.size){cleanupCall(true)}else updateCallStatus()}
+    function cleanupCall(hide){peers.forEach(({pc})=>{try{pc.close()}catch(_){}});peers.clear();pendingCandidates.clear();localStream?.getTracks().forEach(track=>track.stop());localStream=null;localVideo.srcObject=null;callVideoEnabled=false;microphoneEnabled=true;callGrid.querySelectorAll('.call-tile:not(#localTile)').forEach(tile=>tile.remove());updateCallStatus();if(hide)callPanel.classList.remove('visible')}
+    function endCall(){peers.forEach((_,id)=>send({type:'callEnd',targetId:id}));cleanupCall(true);showToast('Call ended')}
+    $('voiceCallButton').addEventListener('click',()=>startCall(false));$('videoCallButton').addEventListener('click',()=>startCall(true));$('addCallParticipantButton').addEventListener('click',()=>{const target=users.find(u=>u.id===callParticipantSelect.value);if(!target){showToast('Choose someone to add.');return}startCall(callVideoEnabled,target);callParticipantSelect.value=''});
+    $('muteButton').addEventListener('click',()=>{microphoneEnabled=!microphoneEnabled;localStream?.getAudioTracks().forEach(track=>track.enabled=microphoneEnabled);updateCallStatus()});
+    $('videoButton').addEventListener('click',async()=>{try{if(!callVideoEnabled){await ensureLocalMedia(true)}else{callVideoEnabled=false;localStream?.getVideoTracks().forEach(track=>track.enabled=false);updateCallStatus()}}catch(error){showToast(error.message||'Camera permission was not granted.')}});
+    $('flipCameraButton').addEventListener('click',async()=>{if(!localStream?.getVideoTracks().length)return;const next=facingMode==='user'?'environment':'user';try{const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:next},width:{ideal:1280},height:{ideal:720}}});const newTrack=stream.getVideoTracks()[0];const oldTrack=localStream.getVideoTracks()[0];for(const entry of peers.values()){const sender=entry.pc.getSenders().find(s=>s.track?.kind==='video');if(sender)await sender.replaceTrack(newTrack)}if(oldTrack){localStream.removeTrack(oldTrack);oldTrack.stop()}localStream.addTrack(newTrack);facingMode=next;localVideo.srcObject=localStream;updateCallStatus()}catch(error){showToast('That camera is not available on this device.')}});
+    $('endCallButton').addEventListener('click',endCall);$('minimiseCallButton').addEventListener('click',()=>callPanel.classList.remove('visible'));
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&socket?.readyState===WebSocket.OPEN)setConnection('online','Connected')});
+    loadRtcConfig();connect();
+  </script>
 </body>
 </html>

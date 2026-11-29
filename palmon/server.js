@@ -13,6 +13,8 @@ const players = new Map();
 const builds = new Map();
 const teams = new Map();
 const MAX_TEAM_MEMBERS = 20;
+const STATIONARY_TIMEOUT_MS = Math.max(30000, Number(process.env.PALMON_STATIONARY_TIMEOUT_MS) || 180000);
+const MOVEMENT_EPSILON = 0.5;
 let nextId = 1;
 let nextBuildId = 1;
 let nextTeamId = 1;
@@ -106,7 +108,8 @@ function snapshot() {
   return [...players.values()].map(publicPlayer);
 }
 
-function publicBuild(build) {
+function publicBuild(build, viewer = null) {
+  const ownedByYou = !!(viewer && build.ownerKey && viewer.ownerKey && build.ownerKey === viewer.ownerKey);
   return {
     id: build.id,
     ownerId: build.ownerId,
@@ -115,12 +118,21 @@ function publicBuild(build) {
     hp: build.hp,
     maxHp: build.maxHp,
     kind: build.kind,
-    radius: build.radius
+    radius: build.radius,
+    ownerTeamId: build.ownerTeamId || null,
+    ownedByYou,
+    clientBuildId: ownedByYou ? (build.clientBuildId ?? null) : null
   };
 }
 
-function buildSnapshot() {
-  return [...builds.values()].map(publicBuild);
+function buildSnapshot(viewer = null) {
+  return [...builds.values()].map(build => publicBuild(build, viewer));
+}
+
+function broadcastBuildUpdate(type, build) {
+  for (const viewer of players.values()) {
+    send(viewer.ws, { type, build: publicBuild(build, viewer) });
+  }
 }
 
 function json(res, code, data) {
@@ -129,8 +141,8 @@ function json(res, code, data) {
 }
 
 const server = http.createServer((req, res) => {
-  if (req.url === '/health') return json(res, 200, { ok: true, players: players.size, builds: builds.size, mapSeed, mapRotateMs: MAP_ROTATE_MS });
-  if (req.url === '/api/status') return json(res, 200, { ok: true, players: players.size, builds: builds.size, mapSeed, mapRotateMs: MAP_ROTATE_MS });
+  if (req.url === '/health') return json(res, 200, { ok: true, players: players.size, builds: builds.size, stationaryTimeoutMs: STATIONARY_TIMEOUT_MS, mapSeed, mapRotateMs: MAP_ROTATE_MS, buildingPersistence: 'map-rotation-only' });
+  if (req.url === '/api/status') return json(res, 200, { ok: true, players: players.size, builds: builds.size, stationaryTimeoutMs: STATIONARY_TIMEOUT_MS, mapSeed, mapRotateMs: MAP_ROTATE_MS, buildingPersistence: 'map-rotation-only' });
 
   const pathname = decodeURIComponent((req.url || '/').split('?')[0]);
   const requested = pathname === '/' ? '/index.html' : pathname;
@@ -160,11 +172,15 @@ wss.on('connection', ws => {
     color: `hsl(${Math.floor(Math.random() * 360)} 75% 55%)`,
     teamId: null,
     teamName: null,
+    ownerKey: '',
     command: 'FOLLOW',
-    soldiers: []
+    soldiers: [],
+    lastMovedAt: Date.now(),
+    lastStateAt: Date.now(),
+    afkKicked: false
   };
   players.set(player.id, player);
-  send(ws, { type: 'welcome', id: player.id, players: snapshot(), builds: buildSnapshot(), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
+  send(ws, { type: 'welcome', id: player.id, players: snapshot(), builds: [], teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
   broadcast({ type: 'playerJoined', player: publicPlayer(player) }, player.id);
 
   ws.on('message', raw => {
@@ -173,7 +189,8 @@ wss.on('connection', ws => {
       if (!message || typeof message.type !== 'string') return;
       if (message.type === 'join') {
         player.name = String(message.name || 'Palmon Player').trim().slice(0, 20) || 'Palmon Player';
-        send(ws, { type: 'snapshot', players: snapshot(), builds: buildSnapshot(), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
+        player.ownerKey = String(message.ownerKey || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || `session-${player.id}`;
+        send(ws, { type: 'snapshot', players: snapshot(), builds: buildSnapshot(player), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
         broadcast({ type: 'playerUpdated', player: publicPlayer(player) });
       }
       if (message.type === 'getTeams') {
@@ -239,8 +256,13 @@ wss.on('connection', ws => {
         const x = Number(message.x);
         const y = Number(message.y);
         const angle = Number(message.angle);
-        if (Number.isFinite(x)) player.x = Math.max(0, Math.min(WORLD_W, x));
-        if (Number.isFinite(y)) player.y = Math.max(0, Math.min(WORLD_H, y));
+        const nextX = Number.isFinite(x) ? Math.max(0, Math.min(WORLD_W, x)) : player.x;
+        const nextY = Number.isFinite(y) ? Math.max(0, Math.min(WORLD_H, y)) : player.y;
+        const now = Date.now();
+        if (Math.hypot(nextX - player.x, nextY - player.y) > MOVEMENT_EPSILON) player.lastMovedAt = now;
+        player.lastStateAt = now;
+        player.x = nextX;
+        player.y = nextY;
         if (Number.isFinite(angle)) player.angle = angle;
         if (typeof message.command === 'string') player.command = String(message.command).slice(0, 16);
         if (Array.isArray(message.soldiers)) {
@@ -259,10 +281,19 @@ wss.on('connection', ws => {
         if (x < 0 || x > WORLD_W || y < 0 || y > WORLD_H) return;
         const kind = String(b.kind).slice(0, 32);
         const id = `b${nextBuildId++}`;
-        const build = { id, ownerId: player.id, x, y, hp: Math.max(1, hp), maxHp: Math.max(1, maxHp), kind, radius: Math.max(1, Math.min(100, radius)) };
+        const build = {
+          id,
+          ownerId: player.id,
+          ownerKey: player.ownerKey || `session-${player.id}`,
+          ownerTeamId: player.teamId || null,
+          clientBuildId: b.clientBuildId == null ? null : String(b.clientBuildId).slice(0, 80),
+          x, y, hp: Math.max(1, hp), maxHp: Math.max(1, maxHp), kind,
+          radius: Math.max(1, Math.min(100, radius))
+        };
         builds.set(id, build);
-        send(ws, { type: 'buildAdded', build: publicBuild(build) });
-        broadcast({ type: 'buildAdded', build: publicBuild(build) }, player.id);
+        for (const viewer of players.values()) {
+          send(viewer.ws, { type: 'buildAdded', build: publicBuild(build, viewer) });
+        }
       }
 
       if (message.type === 'buildDamage') {
@@ -273,18 +304,18 @@ wss.on('connection', ws => {
         build.hp = Math.max(0, build.hp - damage);
         if (build.hp <= 0) {
           builds.delete(id);
-          broadcast({ type: 'buildRemoved', id });
+            broadcast({ type: 'buildRemoved', id, build: publicBuild(build) });
         } else {
-          broadcast({ type: 'buildUpdated', build: publicBuild(build) });
+            broadcastBuildUpdate('buildUpdated', build);
         }
       }
 
       if (message.type === 'buildRemove' || message.type === 'buildRemoved' || message.type === 'destroyBuild') {
         const id = String(message.id || message.buildId || '');
         const build = builds.get(id);
-        if (!build || build.ownerId !== player.id) return;
+        if (!build || (build.ownerId !== player.id && (!player.ownerKey || build.ownerKey !== player.ownerKey))) return;
         builds.delete(id);
-        broadcast({ type: 'buildRemoved', id });
+        broadcast({ type: 'buildRemoved', id, build: publicBuild(build) });
       }
 
       if (message.type === 'interact' || message.type === 'interactPlayer' || message.type === 'playerInteract') {
@@ -302,34 +333,58 @@ wss.on('connection', ws => {
         if (now - lastMapResetAt < MAP_ROTATE_MS - 2000) return;
         mapSeed = Number.isFinite(Number(message.seed)) ? Math.floor(Number(message.seed)) : now;
         lastMapResetAt = now;
-        builds.clear();
-        broadcast({ type: 'mapReset', seed: mapSeed });
+        broadcast({ type: 'mapReset', seed: mapSeed, mapSeed });
       }
     } catch (_) {}
   });
 
   ws.on('close', () => {
+    if (!players.has(player.id)) return;
     removePlayerFromTeam(player);
     players.delete(player.id);
+
+    // Buildings remain during map rotations, but are removed when their
+    // owner disconnects or is AFK-kicked.
     for (const [buildId, build] of builds) {
-      if (build.ownerId === player.id) {
-        builds.delete(buildId);
-        broadcast({ type: 'buildRemoved', id: buildId });
-      }
+      if (build.ownerId !== player.id) continue;
+      builds.delete(buildId);
+      broadcast({ type: 'buildRemoved', id: buildId, ownerId: player.id });
     }
-    broadcast({ type: 'playerLeft', id: player.id });
+
+    broadcast({ type: 'playerLeft', id: player.id, teams: teamList() });
     broadcastTeamList();
   });
 });
 
 setInterval(() => {
-  if (players.size) broadcast({ type: 'snapshot', players: snapshot(), builds: buildSnapshot(), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
+  const now = Date.now();
+  for (const player of players.values()) {
+    const stationaryFor = now - player.lastMovedAt;
+    const stateMissingFor = now - player.lastStateAt;
+    if (stationaryFor >= STATIONARY_TIMEOUT_MS || stateMissingFor >= STATIONARY_TIMEOUT_MS) {
+      if (player.afkKicked) continue;
+      player.afkKicked = true;
+      send(player.ws, {
+        type: 'afkKick',
+        reason: 'stationary',
+        timeoutMs: STATIONARY_TIMEOUT_MS,
+        message: `Removed after ${Math.round(STATIONARY_TIMEOUT_MS / 60000)} minutes without movement. Move to reconnect.`
+      });
+      try { player.ws.close(4001, 'Removed for inactivity'); }
+      catch (_) { try { player.ws.terminate(); } catch (_) {} }
+    }
+  }
+}, 5000);
+
+setInterval(() => {
+  for (const viewer of players.values()) {
+    send(viewer.ws, { type: 'snapshot', players: snapshot(), builds: buildSnapshot(viewer), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
+  }
 }, 100);
 
 setInterval(() => {
   mapSeed = Date.now();
   lastMapResetAt = Date.now();
-  builds.clear();
   broadcast({ type: 'mapReset', mapSeed, mapRotateMs: MAP_ROTATE_MS });
 }, MAP_ROTATE_MS);
 

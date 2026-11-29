@@ -120,6 +120,12 @@
   #weaponRow{font-size:11.5px;margin-top:4px;color:var(--amber);display:flex;justify-content:space-between;}
   #resRow{display:flex;gap:16px;margin-top:8px;font-size:13px;background:rgba(255,255,255,0.05);padding:6px;border-radius:4px;}
   #resRow span b{color:var(--amber)}
+  #inventoryQuickbar{display:flex;align-items:center;gap:4px;margin-top:8px;}
+  .inventory-hotbar-slot{position:relative;width:37px;height:39px;flex:none;padding:2px;background:#27251f;border:3px solid #554633;border-radius:7px;color:#fff1d6;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 #17130f;font-size:20px;}
+  .inventory-hotbar-slot:disabled{opacity:.38;cursor:default;}
+  .inventory-hotbar-slot .hotbar-count{position:absolute;right:1px;bottom:0;font-size:9px;font-weight:900;color:#ffe5a8;text-shadow:1px 1px #17130f;}
+  #inventoryToggleBtn{height:39px;min-width:48px;flex:1;padding:3px 5px;background:#e8a33d;border:3px solid #554633;border-radius:7px;color:#24180c;font-weight:900;font-size:10px;line-height:1.1;cursor:pointer;box-shadow:0 3px 0 #17130f;}
+  #inventoryToggleBtn span{display:block;font-size:9px;margin-top:2px;}
 
   #armyPanel{top:14px;right:14px;width:240px;padding:12px;max-height:46vh;overflow:hidden; display:flex; flex-direction:column;}
   #armyPanel h3{margin:0 0 8px 0;font-size:12px;letter-spacing:2px;color:var(--amber);text-transform:uppercase;}
@@ -194,6 +200,32 @@
   .btn-action {margin-top:10px;padding:8px;background:var(--amber);color:#121813;border:none;font-weight:bold;font-size:11px;cursor:pointer;border-radius:4px;transition:0.2s;}
   .btn-action:hover:not(:disabled){background:#f5b756;box-shadow:0 0 10px var(--amber);}
   .btn-action:disabled{background:#2a332a;color:#5a6356;cursor:not-allowed;}
+  .craft-action-row{display:flex;gap:6px;margin-top:9px;}
+  .craft-action-row .btn-action{flex:1;margin-top:0;padding:8px 5px;font-size:10px;}
+  .inventory-modal-box{width:820px;max-width:94vw;}
+  .inventory-summary{margin:-5px 0 14px;text-align:center;color:var(--ink-dim);font-size:12px;}
+  .inventory-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px;min-height:0;overflow:hidden;}
+  .inventory-section{min-width:0;display:flex;flex-direction:column;background:rgba(255,255,255,.025);border:1px solid var(--panel-line);border-radius:6px;padding:10px;min-height:180px;}
+  .inventory-section h3{margin:0 0 9px;color:var(--amber);font-size:12px;letter-spacing:2px;}
+  .inventory-items{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;max-height:42vh;padding-right:4px;}
+  .inventory-card{display:flex;align-items:center;gap:9px;padding:9px;background:rgba(255,255,255,.04);border:1px solid var(--panel-line);border-radius:5px;}
+  .inventory-item-icon{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:5px;background:#25291f;font-size:21px;border:1px solid #4b503d;}
+  .inventory-item-info{flex:1;min-width:0;}
+  .inventory-item-name{font-size:12px;font-weight:900;overflow-wrap:anywhere;}
+  .inventory-item-detail{margin-top:3px;color:var(--ink-dim);font-size:10px;line-height:1.35;}
+  .inventory-item-count{color:var(--amber);font-size:11px;font-weight:900;white-space:nowrap;}
+  .inventory-item-action{flex:none;padding:8px 10px;background:var(--amber);border:0;border-radius:4px;color:#17130d;font-weight:900;font-size:10px;cursor:pointer;}
+  .inventory-item-action:disabled{opacity:.4;cursor:default;}
+  .inventory-empty{padding:18px 8px;text-align:center;color:var(--ink-dim);font-size:11px;line-height:1.5;}
+  .inventory-footer{display:flex;justify-content:center;margin-top:14px;flex:none;}
+  #potionChoiceModal{z-index:40;background:rgba(4,6,5,.94);}
+  #potionChoiceModal .modal-box{width:420px;max-width:92vw;text-align:center;}
+  #potionChoiceName{font-size:22px;margin:0 0 10px;color:var(--amber);}
+  #potionChoiceDescription{color:var(--ink-dim);font-size:13px;line-height:1.5;margin:0 0 16px;}
+  .potion-choice-actions{display:flex;gap:10px;}
+  .potion-choice-actions button{flex:1;padding:12px 8px;border:0;border-radius:5px;font-weight:900;cursor:pointer;}
+  #usePotionNowBtn{background:var(--amber);color:#17130d;}
+  #storePotionBtn{background:#303a2d;color:var(--ink);border:1px solid #657052;}
 
   /* Rarity Colors */
   .c-common { color: var(--common); }
@@ -220,6 +252,16 @@
     #vitals .label{width:40px;font-size:9px;}
     #vitals .row{gap:5px;margin-bottom:4px;}
     #resRow{gap:8px;font-size:11px;padding:5px;}
+    #inventoryQuickbar{gap:3px;margin-top:6px;}
+    .inventory-hotbar-slot{width:34px;height:35px;font-size:17px;border-width:2px;}
+    #inventoryToggleBtn{height:35px;min-width:43px;font-size:9px;}
+    .inventory-columns{grid-template-columns:1fr;overflow-y:auto;gap:9px;}
+    .inventory-section{min-height:120px;padding:8px;}
+    .inventory-items{max-height:23vh;}
+    .inventory-card{padding:7px;gap:7px;}
+    .inventory-item-icon{width:32px;height:32px;font-size:18px;}
+    .inventory-item-name{font-size:11px;}
+    .inventory-item-detail{font-size:9px;}
     #armyPanel{top:8px;right:8px;width:180px;max-height:34vh;padding:8px;}
     #armyPanel h3{font-size:10px;letter-spacing:1px;}
     #armyList{font-size:10px;line-height:1.5;max-height:25vh;}
@@ -310,6 +352,14 @@
     <span>🪵 Wood: <b id="woodNum">0</b></span>
     <span>🪨 Stone: <b id="stoneNum">0</b></span>
   </div>
+  <div id="inventoryQuickbar" aria-label="Inventory quick slots">
+    <button class="inventory-hotbar-slot" type="button" data-slot="0" aria-label="Empty inventory slot 1" disabled><span class="hotbar-icon">—</span><small class="hotbar-count"></small></button>
+    <button class="inventory-hotbar-slot" type="button" data-slot="1" aria-label="Empty inventory slot 2" disabled><span class="hotbar-icon">—</span><small class="hotbar-count"></small></button>
+    <button class="inventory-hotbar-slot" type="button" data-slot="2" aria-label="Empty inventory slot 3" disabled><span class="hotbar-icon">—</span><small class="hotbar-count"></small></button>
+    <button class="inventory-hotbar-slot" type="button" data-slot="3" aria-label="Empty inventory slot 4" disabled><span class="hotbar-icon">—</span><small class="hotbar-count"></small></button>
+    <button class="inventory-hotbar-slot" type="button" data-slot="4" aria-label="Empty inventory slot 5" disabled><span class="hotbar-icon">—</span><small class="hotbar-count"></small></button>
+    <button id="inventoryToggleBtn" type="button" aria-label="Open inventory">🎒 BAG<span id="inventoryCount">0 ITEMS</span></button>
+  </div>
 </div>
 
 <div class="hud panel" id="armyPanel">
@@ -359,7 +409,7 @@
 
 <div class="hud panel" id="controls">
   <b>WASD</b> Move &nbsp; <b>Space</b> Dash &nbsp; <b>L-Click</b> Attack/Gather &nbsp; <b>R-Click / F</b> Command<br>
-  <b>E</b> Tame &nbsp; <b>C</b> Interact (Crafting) &nbsp; <b>U</b> Upgrades &nbsp; <b>B</b> Build Mode &nbsp; <b>F</b> Follow/Attack/Farm/Hold &nbsp; <b>1-6</b> Structures
+  <b>E</b> Tame &nbsp; <b>C</b> Interact (Crafting) &nbsp; <b>I</b> Inventory &nbsp; <b>U</b> Upgrades &nbsp; <b>B</b> Build Mode &nbsp; <b>F</b> Follow/Attack/Farm/Hold &nbsp; <b>1-6</b> Structures
 </div>
 
 <div class="hud panel" id="buildBar">
@@ -396,13 +446,46 @@
   </div>
 </div>
 
+<!-- Player Inventory -->
+<div id="inventoryModal" class="modal-overlay" aria-label="Player inventory">
+  <div class="modal-box inventory-modal-box">
+    <h2 class="modal-header">PLAYER INVENTORY</h2>
+    <div class="inventory-summary" id="inventorySummary">Your stored weapons and potions</div>
+    <div class="inventory-columns">
+      <section class="inventory-section">
+        <h3>WEAPONS</h3>
+        <div class="inventory-items" id="inventoryWeapons"><div class="inventory-empty">No stored weapons yet.</div></div>
+      </section>
+      <section class="inventory-section">
+        <h3>POTIONS</h3>
+        <div class="inventory-items" id="inventoryPotions"><div class="inventory-empty">No stored potions yet.</div></div>
+      </section>
+    </div>
+    <div class="inventory-footer">
+      <button class="btn-action" id="inventoryCloseBtn" style="padding:10px 30px;font-size:13px;">CLOSE INVENTORY (I)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Choose whether a newly found potion is used or stored -->
+<div id="potionChoiceModal" class="modal-overlay">
+  <div class="modal-box">
+    <h2 id="potionChoiceName">POTION FOUND</h2>
+    <p id="potionChoiceDescription">Choose what to do with this potion.</p>
+    <div class="potion-choice-actions">
+      <button id="usePotionNowBtn" type="button">USE NOW</button>
+      <button id="storePotionBtn" type="button">STORE</button>
+    </div>
+  </div>
+</div>
+
 <div id="startOverlay">
   <h1>ARMY.IO 2.0</h1>
   <div style="color:var(--ink-dim);letter-spacing:4px;font-size:14px;margin-bottom:30px;">THE COMMANDER UPDATE</div>
   <div style="max-width:600px;color:var(--ink);font-size:13px;line-height:1.8;border-top:1px solid var(--panel-line);border-bottom:1px solid var(--panel-line);padding:20px;margin-bottom:30px;">
     Survive, Build, and Conquer! Craft <b>16 new Weapons</b> at the Weapon Smith.<br>
     Upgrade <b>12 HQ Stats</b>. Watch out for up to <b>3 AI Bot Players</b> roaming the map with their own armies—killing them drops <b>Legendary Potions</b> and releases their soldiers.<br>
-    Press <b>B</b> to Build. Press <b>C</b> near a Weapon Smith to Craft. Press <b>F</b> to cycle Follow, Attack, Farm, and Hold.<br>
+    Press <b>B</b> to Build. Press <b>C</b> or USE near any Weapon Smith to Craft. Choose <b>CRAFT & EQUIP</b> or <b>CRAFT & STORE</b>. Collect potions and choose to use or store them. Press <b>I</b> or 🎒 BAG to open Inventory.<br>
     <i>Legendary soldiers feature unique halos and neon graphics!</i>
   </div>
   <button id="startBtn">DROP IN</button>
@@ -554,6 +637,74 @@ let player = {
   trail:[], dashCd: 0, dashTimer: 0, dashVx: 0, dashVy: 0
 };
 
+const INVENTORY_SAVE_KEY = 'armyio2_inventory_v1';
+let inventory = {weapons:[], potions:[]};
+let inventoryModalOpen = false;
+let potionChoiceOpen = false;
+let pendingPotionChoices = [];
+
+function saveInventoryProgress(){
+  try{
+    localStorage.setItem(INVENTORY_SAVE_KEY, JSON.stringify({
+      version:1,
+      equippedWeaponId:player.weapon?.id || 'knife',
+      weapons:inventory.weapons,
+      potions:inventory.potions,
+      savedAt:Date.now()
+    }));
+  }catch(err){ console.warn('Could not save inventory:', err); }
+}
+function loadInventoryProgress(){
+  try{
+    const raw=localStorage.getItem(INVENTORY_SAVE_KEY);
+    if(!raw) return false;
+    const data=JSON.parse(raw);
+    if(!data || typeof data!=='object') return false;
+    const cleanStacks=(items,known)=>{
+      if(!Array.isArray(items)) return [];
+      const result=[];
+      for(const item of items){
+        if(!item || !known.has(item.id)) continue;
+        const count=Math.max(1,Math.min(999,Math.floor(Number(item.count)||1)));
+        const existing=result.find(x=>x.id===item.id);
+        if(existing) existing.count=Math.min(999,existing.count+count);
+        else result.push({id:item.id,count});
+      }
+      return result;
+    };
+    inventory.weapons=cleanStacks(data.weapons,new Set(GUNS.map(g=>g.id)));
+    inventory.potions=cleanStacks(data.potions,new Set(POTIONS.map(p=>p.id)));
+    const equipped=GUNS.find(g=>g.id===data.equippedWeaponId);
+    if(equipped) player.weapon=equipped;
+    return true;
+  }catch(err){ console.warn('Could not load inventory:',err); return false; }
+}
+function getInventoryTotal(){
+  return [...inventory.weapons,...inventory.potions].reduce((sum,item)=>sum+item.count,0);
+}
+function addInventoryStack(kind,id,amount=1){
+  const collection=kind==='weapon'?inventory.weapons:kind==='potion'?inventory.potions:null;
+  const definition=kind==='weapon'?GUNS.find(x=>x.id===id):kind==='potion'?POTIONS.find(x=>x.id===id):null;
+  if(!collection || !definition) return false;
+  const existing=collection.find(x=>x.id===id);
+  if(existing) existing.count=Math.min(999,existing.count+Math.max(1,Math.floor(amount)));
+  else collection.push({id,count:Math.max(1,Math.min(999,Math.floor(amount)||1))});
+  saveInventoryProgress();
+  return true;
+}
+function removeInventoryStack(kind,id,amount=1){
+  const collection=kind==='weapon'?inventory.weapons:kind==='potion'?inventory.potions:null;
+  if(!collection) return false;
+  const index=collection.findIndex(x=>x.id===id);
+  if(index<0 || collection[index].count<amount) return false;
+  collection[index].count-=amount;
+  if(collection[index].count<=0) collection.splice(index,1);
+  saveInventoryProgress();
+  return true;
+}
+loadInventoryProgress();
+renderInventoryHotbar();
+
 let armyCommand = 'FOLLOW';
 let armyTargetPos = {x: WORLD_W/2, y: WORLD_H/2};
 let armyPingTimer = 0;
@@ -572,8 +723,8 @@ let particles = [];
 let supplyCrates = [];
 const palmonNetwork = {
   ws: null, id: null, connected: false, teamId: null, teamName: null,
-  remotePlayers: new Map(), remoteBuilds: new Map(), knownPlayers: new Map(), serverTeams: [],
-  stateTimer: null, reconnectTimer: null, reconnectAttempts: 0
+  remotePlayers: new Map(), remoteBuilds: new Map(), serverBuilds: new Map(), knownPlayers: new Map(), serverTeams: [],
+  stateTimer: null, reconnectTimer: null, reconnectAttempts: 0, ownerKey: null, afkKicked: false
 };
 
 let buildMode = false;
@@ -784,6 +935,7 @@ function initWorld(){
   renderCraftingList();
   bindBuildBarButtons();
   mapChangeTimer = MAP_REGEN_INTERVAL;
+  syncServerBuildViews();
 }
 
 /* ============================= SPAWNING ============================= */
@@ -916,6 +1068,65 @@ function sendPalmonMessage(message){
   return false;
 }
 
+function getPalmonOwnerKey(){
+  if(palmonNetwork.ownerKey) return palmonNetwork.ownerKey;
+  try {
+    let key = localStorage.getItem('palmon-owner-key');
+    if(!key){
+      const randomPart = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+      key = `palmon-${randomPart}`;
+      localStorage.setItem('palmon-owner-key', key);
+    }
+    palmonNetwork.ownerKey = key;
+  } catch(_) {
+    palmonNetwork.ownerKey = `palmon-session-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  }
+  return palmonNetwork.ownerKey;
+}
+
+function isOwnPersistentBuild(build){
+  if(!build) return false;
+  return build.ownedByYou === true || String(build.ownerId) === String(palmonNetwork.id);
+}
+
+function syncServerBuildViews(){
+  const owned = [];
+  const remote = [];
+  const confirmedClientIds = new Set();
+  const existingOwned = new Map(walls.filter(build => build && build.networkBuild).map(build => [String(build.serverId || build.id), build]));
+  for(const build of palmonNetwork.serverBuilds.values()){
+    if(build.clientBuildId != null) confirmedClientIds.add(String(build.clientBuildId));
+    if(isOwnPersistentBuild(build)){
+      owned.push({
+        ...build,
+        id: build.id,
+        serverId: build.id,
+        networkBuild: true,
+        ownerId: 'player',
+        ownerTeamId: build.ownerTeamId || null,
+        attackCd: existingOwned.get(String(build.id))?.attackCd || 0
+      });
+    } else {
+      remote.push(build);
+    }
+  }
+  // Keep optimistic local structures only until the server acknowledges them.
+  const pending = walls.filter(build => build && build.ownerId === 'local' && !confirmedClientIds.has(String(build.id)));
+  walls = [...owned, ...pending];
+  palmonNetwork.remoteBuilds.clear();
+  for(const build of remote) palmonNetwork.remoteBuilds.set(build.id, build);
+}
+
+function replaceServerBuildSnapshot(builds){
+  palmonNetwork.serverBuilds.clear();
+  for(const build of (Array.isArray(builds) ? builds : [])){
+    if(build && build.id != null) palmonNetwork.serverBuilds.set(String(build.id), build);
+  }
+  syncServerBuildViews();
+}
+
 function isPlayerAllySoldier(s){
   return !!s && s.state==='tamed' && (s.ownerId==='player' || s.ownerId==null);
 }
@@ -925,6 +1136,9 @@ function enemySoldiersForPlayer(includeWild=true){
 function damageBuild(build, dmg){
   if(!build || build.dead || !Number.isFinite(dmg) || dmg<=0) return;
   build.hp = Math.max(0, (Number(build.hp)||0) - dmg);
+  if(build.networkBuild && build.serverId){
+    sendPalmonMessage({type:'buildDamage', id:build.serverId, damage:dmg});
+  }
   spawnParticles(build.x, build.y, 3, '#c9a227', 80, 220, 2);
   spawnFloater(build.x, build.y-25, '-'+Math.round(dmg), '#e8a33d');
   if(build.hp<=0){
@@ -1033,6 +1247,140 @@ function killPlayer(){
   }, 3000);
 }
 
+/* ============================= PLAYER INVENTORY ============================= */
+function getHotbarItems(){
+  const items=[];
+  for(const item of inventory.weapons){
+    const weapon=GUNS.find(g=>g.id===item.id);
+    if(weapon) items.push({kind:'weapon',id:item.id,count:item.count,definition:weapon});
+  }
+  for(const item of inventory.potions){
+    const potion=POTIONS.find(p=>p.id===item.id);
+    if(potion) items.push({kind:'potion',id:item.id,count:item.count,definition:potion});
+  }
+  return items.slice(0,5);
+}
+function renderInventoryHotbar(){
+  const quickbar=document.getElementById('inventoryQuickbar');
+  if(!quickbar) return;
+  const items=getHotbarItems();
+  quickbar.querySelectorAll('.inventory-hotbar-slot').forEach((button,index)=>{
+    const item=items[index];
+    const icon=button.querySelector('.hotbar-icon');
+    const count=button.querySelector('.hotbar-count');
+    button.disabled=!item;
+    button.dataset.itemType=item?.kind || '';
+    button.dataset.itemId=item?.id || '';
+    if(icon) icon.textContent=item?(item.kind==='weapon'?'🔫':'🧪'):'—';
+    if(count) count.textContent=item?(item.count>1?'×'+item.count:''):'';
+    button.title=item?`${item.definition.name} ×${item.count} — ${item.kind==='weapon'?'Equip':'Use'}`:`Empty slot ${index+1}`;
+    button.setAttribute('aria-label',button.title);
+  });
+  const countEl=document.getElementById('inventoryCount');
+  if(countEl) countEl.textContent=getInventoryTotal()+' ITEMS';
+}
+function makeInventoryCard(icon,name,detail,count,buttonLabel,onClick,rarityClass=''){
+  const card=document.createElement('div'); card.className='inventory-card';
+  const picture=document.createElement('div'); picture.className='inventory-item-icon'; picture.textContent=icon;
+  const info=document.createElement('div'); info.className='inventory-item-info';
+  const title=document.createElement('div'); title.className='inventory-item-name '+rarityClass; title.textContent=name;
+  const description=document.createElement('div'); description.className='inventory-item-detail'; description.textContent=detail;
+  info.append(title,description);
+  const amount=document.createElement('div'); amount.className='inventory-item-count'; amount.textContent='×'+count;
+  const action=document.createElement('button'); action.type='button'; action.className='inventory-item-action'; action.textContent=buttonLabel;
+  action.addEventListener('click',onClick);
+  card.append(picture,info,amount,action);
+  return card;
+}
+function renderInventory(){
+  const weaponsEl=document.getElementById('inventoryWeapons');
+  const potionsEl=document.getElementById('inventoryPotions');
+  if(!weaponsEl || !potionsEl) return;
+  weaponsEl.textContent=''; potionsEl.textContent='';
+  const equipped=document.createElement('div');
+  equipped.className='inventory-empty';
+  equipped.textContent='Currently equipped: '+player.weapon.name;
+  weaponsEl.appendChild(equipped);
+  let weaponRows=0;
+  for(const item of inventory.weapons){
+    const weapon=GUNS.find(g=>g.id===item.id); if(!weapon) continue;
+    const rarityClass=weapon.rarity==='Common'?'c-common':weapon.rarity==='Rare'?'c-rare':weapon.rarity==='Epic'?'c-epic':'c-legendary';
+    weaponsEl.appendChild(makeInventoryCard('🔫',weapon.name,`Damage ${weapon.dmg} · Fire rate ${weapon.rate} · ${weapon.rarity}`,item.count,'EQUIP',()=>equipStoredWeapon(item.id),rarityClass));
+    weaponRows++;
+  }
+  if(!weaponRows){ const empty=document.createElement('div'); empty.className='inventory-empty'; empty.textContent='No stored weapons. Craft one at a Weapon Smith and choose STORE.'; weaponsEl.appendChild(empty); }
+
+  let potionRows=0;
+  for(const item of inventory.potions){
+    const potion=POTIONS.find(p=>p.id===item.id); if(!potion) continue;
+    const rarityClass=potion.rarity==='Common'?'c-common':potion.rarity==='Rare'?'c-rare':potion.rarity==='Epic'?'c-epic':'c-legendary';
+    potionsEl.appendChild(makeInventoryCard('🧪',potion.name,`${potion.rarity} · ${potion.desc}`,item.count,'USE',()=>useStoredPotion(item.id),rarityClass));
+    potionRows++;
+  }
+  if(!potionRows){ const empty=document.createElement('div'); empty.className='inventory-empty'; empty.textContent='No stored potions. Find a potion drop and choose STORE.'; potionsEl.appendChild(empty); }
+  const summary=document.getElementById('inventorySummary');
+  if(summary) summary.textContent=`${getInventoryTotal()} stored items · Equipped weapon: ${player.weapon.name}`;
+  renderInventoryHotbar();
+}
+function toggleInventoryModal(force){
+  const next=typeof force==='boolean'?force:!inventoryModalOpen;
+  if(next && (upgradeModalOpen || craftingModalOpen || potionChoiceOpen)) return;
+  inventoryModalOpen=next;
+  const modal=document.getElementById('inventoryModal');
+  if(modal) modal.style.display=inventoryModalOpen?'flex':'none';
+  if(inventoryModalOpen) renderInventory();
+}
+function equipStoredWeapon(id){
+  const weapon=GUNS.find(g=>g.id===id);
+  if(!weapon || !inventory.weapons.some(item=>item.id===id && item.count>0)) return;
+  if(player.weapon.id===id){ showPrompt(weapon.name+' is already equipped.',1100); return; }
+  if(!removeInventoryStack('weapon',id,1)) return;
+  addInventoryStack('weapon',player.weapon.id,1);
+  player.weapon=weapon;
+  saveInventoryProgress(); renderInventory(); syncHUD();
+  showPrompt('EQUIPPED '+weapon.name,1200);
+}
+function useStoredPotion(id){
+  const potion=POTIONS.find(p=>p.id===id);
+  if(!potion || !removeInventoryStack('potion',id,1)) return;
+  activatePotionEffect(potion);
+  saveInventoryProgress(); renderInventory(); syncHUD();
+}
+function useHotbarItem(kind,id){
+  if(kind==='weapon') equipStoredWeapon(id);
+  else if(kind==='potion') useStoredPotion(id);
+}
+function queuePotionChoice(potion){
+  const valid=POTIONS.find(p=>p.id===potion?.id);
+  if(!valid) return;
+  pendingPotionChoices.push(valid);
+  showNextPotionChoice();
+}
+function showNextPotionChoice(){
+  if(potionChoiceOpen || !pendingPotionChoices.length) return;
+  const potion=pendingPotionChoices[0];
+  const modal=document.getElementById('potionChoiceModal');
+  if(!modal) return;
+  document.getElementById('potionChoiceName').textContent=potion.name+' FOUND!';
+  document.getElementById('potionChoiceDescription').textContent=potion.desc+'. Would you like to use it now or save it in your inventory?';
+  modal.style.display='flex';
+  potionChoiceOpen=true;
+}
+function resolvePotionChoice(useNow){
+  const potion=pendingPotionChoices.shift();
+  if(!potion) return;
+  if(useNow) activatePotionEffect(potion);
+  else {
+    addInventoryStack('potion',potion.id,1);
+    showPrompt(potion.name+' stored in inventory.',1300);
+  }
+  potionChoiceOpen=false;
+  const modal=document.getElementById('potionChoiceModal');
+  if(modal) modal.style.display='none';
+  saveInventoryProgress(); renderInventory(); syncHUD();
+  if(pendingPotionChoices.length) setTimeout(showNextPotionChoice,120);
+}
+
 /* ============================= INPUT ============================= */
 function toggleBuildMode(){
   if(upgradeModalOpen || craftingModalOpen) return;
@@ -1063,6 +1411,12 @@ document.addEventListener('keydown', e=>{
   const wasDown = !!keys[k];
   keys[k] = true;
 
+  if(potionChoiceOpen) { e.preventDefault(); return; }
+  if(inventoryModalOpen) {
+    if((k==='i' || k==='escape') && !e.repeat) { e.preventDefault(); toggleInventoryModal(false); }
+    return;
+  }
+
   if((code==='KeyF' || k==='f') && !e.repeat && !fWasDown){
     e.preventDefault();
     fWasDown = true;
@@ -1070,6 +1424,7 @@ document.addEventListener('keydown', e=>{
   }
   if(k==='b' && !wasDown) toggleBuildMode();
   if(k==='u' && !wasDown) toggleUpgradeModal();
+  if(k==='i' && !wasDown) toggleInventoryModal();
   if(k==='c' && !wasDown && !cWasDown){ cWasDown = true; tryInteract(); }
 
   if(buildMode){
@@ -1106,8 +1461,17 @@ canvas.addEventListener('contextmenu', e=>e.preventDefault());
 window.addEventListener('mouseup', e=>{ if(e.button===0) mouse.down = false; });
 
 document.getElementById('cmdToggleBtn').addEventListener('click', cycleArmyCommand);
-window.addEventListener('pagehide', saveUpgradeProgress);
-window.addEventListener('beforeunload', saveUpgradeProgress);
+document.getElementById('inventoryToggleBtn').addEventListener('click',()=>toggleInventoryModal());
+document.getElementById('inventoryCloseBtn').addEventListener('click',()=>toggleInventoryModal(false));
+document.getElementById('inventoryQuickbar').addEventListener('click',event=>{
+  const button=event.target.closest('.inventory-hotbar-slot');
+  if(!button || button.disabled) return;
+  useHotbarItem(button.dataset.itemType,button.dataset.itemId);
+});
+document.getElementById('usePotionNowBtn').addEventListener('click',()=>resolvePotionChoice(true));
+document.getElementById('storePotionBtn').addEventListener('click',()=>resolvePotionChoice(false));
+window.addEventListener('pagehide', ()=>{saveUpgradeProgress();saveInventoryProgress();});
+window.addEventListener('beforeunload', ()=>{saveUpgradeProgress();saveInventoryProgress();});
 
 
 /* ============================= UI RENDERING ============================= */
@@ -1236,47 +1600,80 @@ function renderCraftingList(){
   container.innerHTML = '';
   for(let i=1; i<GUNS.length; i++){
     const g = GUNS[i];
-    const c = g.cost;
+    const c = g.cost || {};
     const parts = [];
     let canAfford = true;
     if(c.wood){ parts.push(c.wood + ' Wood'); if(player.wood < c.wood) canAfford = false; }
     if(c.stone){ parts.push(c.stone + ' Stone'); if(player.stone < c.stone) canAfford = false; }
     if(c.kills){ parts.push(c.kills + ' Kills'); if(player.kills < c.kills) canAfford = false; }
-    
-    let rClass = g.rarity==='Common'?'c-common':g.rarity==='Rare'?'c-rare':g.rarity==='Epic'?'c-epic':'c-legendary';
-    
-    container.innerHTML += `
-      <div class="grid-card">
-        <div>
-          <b class="${rClass}" style="font-size:14px;">${g.name}</b><br>
-          <span style="font-size:10px; color:#aaa;">DMG: ${g.dmg} | RATE: ${g.rate}</span><br>
-          <span style="color:var(--ink-dim);font-size:11px;">Cost: ${parts.join(', ')}</span>
-        </div>
-        <button class="btn-action" ${canAfford?'':'disabled'} onclick="craftWeapon('${g.id}')">CRAFT & EQUIP</button>
-      </div>`;
+    const rClass = g.rarity==='Common'?'c-common':g.rarity==='Rare'?'c-rare':g.rarity==='Epic'?'c-epic':'c-legendary';
+    const card=document.createElement('div'); card.className='grid-card';
+    const info=document.createElement('div');
+    const name=document.createElement('b'); name.className=rClass; name.style.fontSize='14px'; name.textContent=g.name;
+    const stats=document.createElement('div'); stats.style.cssText='font-size:10px;color:#aaa;margin-top:4px;'; stats.textContent=`DMG: ${g.dmg} | RATE: ${g.rate}`;
+    const cost=document.createElement('div'); cost.style.cssText='color:var(--ink-dim);font-size:11px;margin-top:4px;'; cost.textContent='Cost: '+parts.join(', ');
+    info.append(name,stats,cost);
+    const actions=document.createElement('div'); actions.className='craft-action-row';
+    const equip=document.createElement('button'); equip.type='button'; equip.className='btn-action'; equip.textContent='CRAFT & EQUIP'; equip.disabled=!canAfford; equip.addEventListener('click',()=>window.craftWeapon(g.id,'equip'));
+    const store=document.createElement('button'); store.type='button'; store.className='btn-action'; store.textContent='CRAFT & STORE'; store.disabled=!canAfford; store.addEventListener('click',()=>window.craftWeapon(g.id,'store'));
+    actions.append(equip,store); card.append(info,actions); container.appendChild(card);
   }
 }
-window.craftWeapon = function(id){
+window.craftWeapon = function(id, mode='equip'){
   const g = GUNS.find(x => x.id === id);
-  if(!g) return;
-  const c = g.cost;
+  if(!g || g.id==='knife') return;
+  const c = g.cost || {};
   if(c.wood && player.wood < c.wood) return;
   if(c.stone && player.stone < c.stone) return;
   if(c.kills && player.kills < c.kills) return;
   if(c.wood) player.wood -= c.wood;
   if(c.stone) player.stone -= c.stone;
   if(c.kills) player.kills -= c.kills;
-  player.weapon = g;
-  toggleCraftingModal();
-  syncHUD();
-  spawnFloater(player.x, player.y-60, "CRAFTED " + g.name + "!", g.color);
+  if(mode==='store'){
+    addInventoryStack('weapon',g.id,1);
+    showPrompt(g.name+' stored in inventory.',1300);
+  } else if(player.weapon.id===g.id){
+    // Crafting a duplicate of the equipped weapon stores the extra copy.
+    addInventoryStack('weapon',g.id,1);
+    showPrompt('Extra '+g.name+' stored in inventory.',1300);
+  } else {
+    addInventoryStack('weapon',player.weapon.id,1);
+    player.weapon=g;
+    showPrompt('CRAFTED & EQUIPPED '+g.name+'!',1300);
+  }
+  saveInventoryProgress();
+  renderCraftingList(); renderInventory(); syncHUD();
 };
 
 /* ============================= UPDATE LOOPS ============================= */
 function tryInteract(){
   if(buildMode) return;
 
-  // Interact with another connected player first.
+  // Weapon Smiths are checked before nearby players. This lets you use
+  // another player's crafting table even when its owner is standing beside it.
+  let nearestSmith = null;
+  let nearestSmithD = 125;
+  const allBuilds = [...walls, ...palmonNetwork.remoteBuilds.values()];
+  for(const build of allBuilds){
+    if(!build || build.kind !== 'weapon_smith') continue;
+    const d = dist(player.x, player.y, build.x, build.y);
+    if(d < nearestSmithD){
+      nearestSmith = build;
+      nearestSmithD = d;
+    }
+  }
+
+  if(nearestSmith){
+    const ownerId = nearestSmith.ownerId;
+    const owner = ownerId != null ? palmonNetwork.knownPlayers.get(String(ownerId)) : null;
+    const isOwn = nearestSmith.ownedByYou === true || String(ownerId) === String(palmonNetwork.id) || ownerId === 'player' || ownerId === 'local';
+    const ownerLabel = isOwn ? 'your' : ((owner && owner.name) ? owner.name + "'s" : "another player's");
+    showPrompt('USING ' + ownerLabel.toUpperCase() + ' WEAPON SMITH', 1100);
+    toggleCraftingModal();
+    return;
+  }
+
+  // If no crafting table is in range, retain the nearby-player interaction.
   let nearestRemote = null, nearestRemoteD = 110;
   for(const remote of palmonNetwork.remotePlayers.values()){
     const d = dist(player.x, player.y, remote.x, remote.y);
@@ -1284,7 +1681,7 @@ function tryInteract(){
   }
   if(nearestRemote){
     if(palmonNetwork.ws && palmonNetwork.ws.readyState === WebSocket.OPEN){
-      palmonNetwork.ws.send(JSON.stringify({type:'interact', targetId:nearestRemote.id}));
+      sendPalmonMessage({type:'interact', targetId:nearestRemote.id});
       showPrompt('INTERACTION SENT TO ' + (nearestRemote.name || 'PLAYER'), 1200);
     } else {
       showPrompt('MULTIPLAYER DISCONNECTED', 1200);
@@ -1292,14 +1689,7 @@ function tryInteract(){
     return;
   }
 
-  let nearSmith = false;
-  for(const w of walls){
-    if(w.kind === 'weapon_smith' && dist(player.x, player.y, w.x, w.y) < 100){
-      nearSmith = true; break;
-    }
-  }
-  if(nearSmith) toggleCraftingModal();
-  else showPrompt('Nothing nearby to interact with.', 1200);
+  showPrompt('Nothing nearby to interact with.', 1200);
 }
 
 function getBuildPlacementPoint(){
@@ -1345,6 +1735,7 @@ function tryPlaceWall(){
 
 function updatePlayer(dt){
   if(!player.alive) return;
+  if(inventoryModalOpen || potionChoiceOpen){ mouse.down=false; mobileActionDown=false; return; }
   let dx=0, dy=0;
   const stickX = mobileInput.x || 0;
   const stickY = mobileInput.y || 0;
@@ -1388,6 +1779,11 @@ function updatePlayer(dt){
     player.y = clamp(player.y + (dy/len)*spd*dt, player.radius, WORLD_H-player.radius);
   }
   resolveCollisions(player);
+  if(palmonNetwork.afkKicked && len > 0){
+    palmonNetwork.afkKicked = false;
+    showPrompt('MOVEMENT DETECTED · RECONNECTING', 1500);
+    connectPalmonNetwork();
+  }
 
   if(now < player.speedBoostUntil) player.trail.push({x:player.x, y:player.y, life:260});
   player.trail.forEach(t=> t.life -= dt*1000);
@@ -1637,7 +2033,7 @@ function getFarmInteractionRange(s, resource){
 }
 function broadcastLocalBuild(build){
   if(palmonNetwork.ws && palmonNetwork.ws.readyState===WebSocket.OPEN){
-    palmonNetwork.ws.send(JSON.stringify({type:'build',build:{id:build.id,x:build.x,y:build.y,hp:build.hp,maxHp:build.maxHp,kind:build.kind,radius:build.radius}}));
+    palmonNetwork.ws.send(JSON.stringify({type:'build',build:{id:build.id,clientBuildId:build.id,x:build.x,y:build.y,hp:build.hp,maxHp:build.maxHp,kind:build.kind,radius:build.radius}}));
   }
 }
 function engineerBuildTurret(s){
@@ -1710,7 +2106,8 @@ function updateSoldiers(dt){
           const ang = Math.atan2(target.y - w.y, target.x - w.x);
           projectiles.push({
             id: idCounter++, x: w.x, y: w.y, vx: Math.cos(ang)*700, vy: Math.sin(ang)*700,
-            dmg: 20 * getTurretDmgMult(), side: 'ally', life: 1000, color: '#c9a227'
+            dmg: 20 * getTurretDmgMult(), side: 'ally', life: 1000, color: '#c9a227',
+            sourceBuildId: String(w.serverId || w.id)
           });
         }
       }
@@ -1884,83 +2281,141 @@ function fireWeapon(shooter, target, side){
   }
 }
 
+// Returns the first point (0..1) where a moving projectile segment intersects a circle.
+// Swept collision prevents fast bullets from skipping thin buildings between frames.
+function segmentCircleHitT(x1,y1,x2,y2,cx,cy,radius){
+  const dx=x2-x1, dy=y2-y1;
+  const fx=x1-cx, fy=y1-cy;
+  const a=dx*dx+dy*dy;
+  const c=fx*fx+fy*fy-radius*radius;
+  if(c<=0) return 0; // The segment already starts inside the circle.
+  if(a<1e-9) return null;
+  const b=2*(fx*dx+fy*dy);
+  const discriminant=b*b-4*a*c;
+  if(discriminant<0) return null;
+  const t=(-b-Math.sqrt(discriminant))/(2*a);
+  return t>=0 && t<=1 ? t : null;
+}
+
+function projectileBuildingRadius(build,p){
+  return (Number(build.radius)||22) + (p.big ? 10 : 6);
+}
+
+function findFirstProjectileCollision(p,x1,y1,x2,y2){
+  let first=null;
+  const consider=(kind,target,radius,remoteBuild=false)=>{
+    if(!target || target.dead || target.hp===0) return;
+    if(kind==='build' && p.sourceBuildId!=null){
+      const sourceIds=[target.id,target.serverId].filter(v=>v!=null).map(String);
+      if(sourceIds.includes(String(p.sourceBuildId))) return;
+    }
+    const t=segmentCircleHitT(x1,y1,x2,y2,target.x,target.y,radius);
+    if(t==null || (first && t>=first.t)) return;
+    first={kind,target,t,remoteBuild};
+  };
+
+  // Every building blocks every faction's projectiles, including friendly buildings.
+  for(const build of walls){
+    if(!build.dead && build.hp>0) consider('build',build,projectileBuildingRadius(build,p),false);
+  }
+  for(const build of palmonNetwork.remoteBuilds.values()){
+    if(build && Number(build.hp)!==0) consider('build',build,projectileBuildingRadius(build,p),true);
+  }
+
+  // Compare targets against the same swept segment so a target in front of a wall
+  // is hit first, while targets on the far side remain protected by the wall.
+  const entityRadius=p.big?30:22;
+  if(p.side==='enemy'){
+    if(player.alive) consider('player',player,player.radius+8);
+    for(const ally of armyList('player')) consider('soldier',ally,entityRadius);
+  } else {
+    for(const remote of palmonNetwork.remotePlayers.values()){
+      if(isEnemyNetworkPlayer(remote)) consider('remotePlayer',remote,entityRadius);
+    }
+    for(const enemy of enemySoldiersForPlayer(true)) consider('soldier',enemy,entityRadius);
+    for(const bot of bots) if(bot.hp>0) consider('bot',bot,entityRadius);
+  }
+  return first;
+}
+
+function hasProjectileLineOfSight(x1,y1,x2,y2,ignoreBuild=null){
+  const blockedBy=(build)=>{
+    if(!build || build===ignoreBuild || build.dead || Number(build.hp)===0) return false;
+    return segmentCircleHitT(x1,y1,x2,y2,build.x,build.y,(Number(build.radius)||22)+2)!=null;
+  };
+  for(const build of walls) if(blockedBy(build)) return false;
+  for(const build of palmonNetwork.remoteBuilds.values()) if(blockedBy(build)) return false;
+  return true;
+}
+
 function applyProjectileExplosion(p, hitTarget){
   shockwaves.push({x:p.x, y:p.y, r:15, growSpeed:400, life:300, color:p.color});
   if(p.side==='enemy'){
-    if(hitTarget!==player && dist(p.x,p.y,player.x,player.y)<80) damagePlayer(p.dmg*0.5);
+    if(hitTarget!==player && dist(p.x,p.y,player.x,player.y)<80 && hasProjectileLineOfSight(p.x,p.y,player.x,player.y)) damagePlayer(p.dmg*0.5);
     for(const ally of armyList('player')){
-      if(ally!==hitTarget && dist(p.x,p.y,ally.x,ally.y)<80) damageSoldier(ally,p.dmg*0.5,false);
+      if(ally!==hitTarget && dist(p.x,p.y,ally.x,ally.y)<80 && hasProjectileLineOfSight(p.x,p.y,ally.x,ally.y)) damageSoldier(ally,p.dmg*0.5,false);
     }
     for(const build of walls){
-      if(build!==hitTarget && !build.dead && dist(p.x,p.y,build.x,build.y)<80) damageBuild(build,p.dmg*0.5);
+      if(build!==hitTarget && !build.dead && dist(p.x,p.y,build.x,build.y)<80 && hasProjectileLineOfSight(p.x,p.y,build.x,build.y,build)) damageBuild(build,p.dmg*0.5);
     }
   } else {
     for(const enemy of enemySoldiersForPlayer(true)){
-      if(enemy!==hitTarget && dist(p.x,p.y,enemy.x,enemy.y)<80) damageSoldier(enemy,p.dmg*0.5,true);
+      if(enemy!==hitTarget && dist(p.x,p.y,enemy.x,enemy.y)<80 && hasProjectileLineOfSight(p.x,p.y,enemy.x,enemy.y)) damageCombatTarget(enemy,p.dmg*0.5,'ally');
     }
     for(const bot of bots){
-      if(bot!==hitTarget && dist(p.x,p.y,bot.x,bot.y)<80) damageBot(bot,p.dmg*0.5);
+      if(bot!==hitTarget && dist(p.x,p.y,bot.x,bot.y)<80 && hasProjectileLineOfSight(p.x,p.y,bot.x,bot.y)) damageBot(bot,p.dmg*0.5);
+    }
+    for(const remote of palmonNetwork.remotePlayers.values()){
+      if(isEnemyNetworkPlayer(remote) && remote!==hitTarget && dist(p.x,p.y,remote.x,remote.y)<80 && hasProjectileLineOfSight(p.x,p.y,remote.x,remote.y)){
+        sendPalmonMessage({type:'playerDamage',targetId:remote.id,damage:p.dmg*0.5,attackerId:palmonNetwork.id});
+      }
     }
   }
 }
 
 function updateProjectiles(dt){
   for(const p of projectiles){
-    p.px = p.x; p.py = p.y;
-    p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt*1000;
+    const fromX=p.x, fromY=p.y;
+    const toX=fromX+p.vx*dt, toY=fromY+p.vy*dt;
+    p.px=fromX; p.py=fromY;
+    p.x=toX; p.y=toY; p.life-=dt*1000;
     if(p.life<=0 || p.x<0 || p.x>WORLD_W || p.y<0 || p.y>WORLD_H){ p.dead=true; continue; }
 
     if(p.isFlame || p.glow){
       if(Math.random()<0.5) particles.push({x:p.x,y:p.y,vx:rand(-10,10),vy:rand(-10,10),color:p.color,size:rand(2,4),life:150,maxLife:150});
     }
 
-    let hitTarget = null;
-    const hitRadius = p.big ? 30 : 22;
-    if(p.side==='enemy'){
-      for(const build of walls){
-        if(!build.dead && dist(p.x,p.y,build.x,build.y)<(build.radius||22)+8){
-          damageBuild(build,p.dmg); hitTarget=build; break;
-        }
+    const collision=findFirstProjectileCollision(p,fromX,fromY,toX,toY);
+    if(!collision) continue;
+
+    // Put the impact at the first collision point, not at the end of the frame.
+    p.x=fromX+(toX-fromX)*collision.t;
+    p.y=fromY+(toY-fromY)*collision.t;
+    p.dead=true;
+
+    if(collision.kind==='build'){
+      const build=collision.target;
+      if(p.side==='enemy'){
+        // NPC shots damage the local player's structures. Remote structures still
+        // provide cover but are not damaged by client-simulated NPC fire.
+        if(!collision.remoteBuild) damageBuild(build,p.dmg);
+      } else if(collision.remoteBuild && isEnemyNetworkPlayer({id:build.ownerId,teamId:build.ownerTeamId})){
+        sendPalmonMessage({type:'buildDamage',id:build.id,damage:p.dmg,attackerId:palmonNetwork.id});
       }
-      if(!hitTarget && player.alive && dist(p.x,p.y,player.x,player.y)<player.radius+10){
-        damagePlayer(p.dmg); hitTarget=player;
-      }
-      if(!hitTarget){
-        for(const ally of armyList('player')){
-          if(dist(p.x,p.y,ally.x,ally.y)<hitRadius){ damageSoldier(ally,p.dmg,false); hitTarget=ally; break; }
-        }
-      }
-    } else {
-      for(const remote of palmonNetwork.remotePlayers.values()){
-        if(isEnemyNetworkPlayer(remote) && dist(p.x,p.y,remote.x,remote.y)<hitRadius){
-          damageCombatTarget({...remote,remotePlayer:true},p.dmg,'ally'); hitTarget=remote; break;
-        }
-      }
-      if(!hitTarget){
-        for(const build of palmonNetwork.remoteBuilds.values()){
-          if(isEnemyNetworkPlayer({id:build.ownerId,teamId:build.ownerTeamId}) && dist(p.x,p.y,build.x,build.y)<(build.radius||22)+8){
-            sendPalmonMessage({type:'buildDamage',id:build.id,damage:p.dmg,attackerId:palmonNetwork.id}); hitTarget=build; break;
-          }
-        }
-      }
-      if(!hitTarget){
-        for(const enemy of enemySoldiersForPlayer(true)){
-          if(dist(p.x,p.y,enemy.x,enemy.y)<hitRadius){ damageCombatTarget(enemy,p.dmg,'ally'); hitTarget=enemy; break; }
-        }
-      }
-      if(!hitTarget){
-        for(const bot of bots){
-          if(dist(p.x,p.y,bot.x,bot.y)<hitRadius){ damageBot(bot,p.dmg); hitTarget=bot; break; }
-        }
-      }
+    } else if(collision.kind==='player'){
+      damagePlayer(p.dmg);
+    } else if(collision.kind==='soldier'){
+      if(p.side==='enemy') damageSoldier(collision.target,p.dmg,false);
+      else damageCombatTarget(collision.target,p.dmg,'ally');
+    } else if(collision.kind==='bot'){
+      damageBot(collision.target,p.dmg);
+    } else if(collision.kind==='remotePlayer'){
+      damageCombatTarget({...collision.target,remotePlayer:true},p.dmg,'ally');
     }
 
-    if(hitTarget){
-      p.dead=true;
-      if(p.explosive) applyProjectileExplosion(p,hitTarget);
-    }
+    if(p.explosive) applyProjectileExplosion(p,collision.target);
   }
-  projectiles = projectiles.filter(p=>!p.dead);
+  projectiles=projectiles.filter(p=>!p.dead);
 }
 
 function respawnMapEntities(){
@@ -1980,6 +2435,7 @@ function respawnMapEntities(){
   for(let i=0;i<MAX_ROCKS;i++) spawnResource('rock', true);
   for(let i=0;i<15;i++) spawnSoldier(true);
   spawnSupplyCrate();
+  syncServerBuildViews();
 }
 
 function applyMapSeed(seed, announce=true){
@@ -1989,8 +2445,8 @@ function applyMapSeed(seed, announce=true){
   mapChangeTimer = MAP_REGEN_INTERVAL;
   mapChangePulse = 1.0;
   mapRequestPending = false;
-  palmonNetwork.remoteBuilds.clear();
   if(started) respawnMapEntities();
+  else syncServerBuildViews();
   if(announce) showPrompt('NEW MAP DEPLOYED', 1400);
 }
 
@@ -2000,7 +2456,8 @@ function updateGameLogic(dt){
   for(const d of potionDrops){
     d.life -= dt*1000;
     if(dist(player.x,player.y,d.x,d.y) < player.radius+20){
-      activatePotionEffect(d.potion); d.dead = true;
+      queuePotionChoice(d.potion);
+      d.dead = true;
     }
   }
   potionDrops = potionDrops.filter(d=>!d.dead && d.life>0);
@@ -2624,9 +3081,10 @@ function connectPalmonNetwork(){
   socket.addEventListener('open', () => {
     if(palmonNetwork.ws!==socket) return;
     palmonNetwork.connected = true;
+    palmonNetwork.afkKicked = false;
     palmonNetwork.reconnectAttempts = 0;
     if(palmonNetwork.stateTimer) clearInterval(palmonNetwork.stateTimer);
-    sendPalmonMessage({type:'join', name:localStorage.getItem('palmon-name') || 'Palmon Player'});
+    sendPalmonMessage({type:'join', name:localStorage.getItem('palmon-name') || 'Palmon Player', ownerKey:getPalmonOwnerKey()});
     palmonNetwork.stateTimer = setInterval(() => {
       if(palmonNetwork.ws===socket && socket.readyState===WebSocket.OPEN && started){
         sendPalmonMessage({
@@ -2649,8 +3107,7 @@ function connectPalmonNetwork(){
       palmonNetwork.teamName = ownPlayer?.teamName || null;
       renderTeamStatus();
       renderPalmonLeaderboard(message.players || [], message.teams, true);
-      palmonNetwork.remoteBuilds.clear();
-      for(const build of message.builds || []) if(build.ownerId!==palmonNetwork.id) palmonNetwork.remoteBuilds.set(build.id,build);
+      replaceServerBuildSnapshot(message.builds || []);
       if(message.mapSeed && Number(message.mapSeed)!==mapSeed) applyMapSeed(message.mapSeed,false);
     }
     if(message.type === 'snapshot'){
@@ -2659,8 +3116,7 @@ function connectPalmonNetwork(){
       renderPalmonLeaderboard(message.players || [], message.teams, true);
       palmonNetwork.remotePlayers.clear();
       for(const remote of message.players || []) if(remote.id!==palmonNetwork.id) palmonNetwork.remotePlayers.set(remote.id,remote);
-      palmonNetwork.remoteBuilds.clear();
-      for(const build of message.builds || []) if(build.ownerId!==palmonNetwork.id) palmonNetwork.remoteBuilds.set(build.id,build);
+      replaceServerBuildSnapshot(message.builds || []);
       if(message.mapSeed && Number(message.mapSeed)!==mapSeed) applyMapSeed(message.mapSeed,false);
     }
     if(message.type === 'playerJoined' || message.type === 'playerUpdated'){
@@ -2685,22 +3141,32 @@ function connectPalmonNetwork(){
     if(message.type === 'playerLeft'){
       palmonNetwork.remotePlayers.delete(message.id);
       palmonNetwork.knownPlayers.delete(String(message.id));
-      for(const [bid,build] of palmonNetwork.remoteBuilds) if(build.ownerId===message.id) palmonNetwork.remoteBuilds.delete(bid);
       renderPalmonLeaderboard([], message.teams, false);
     }
     if(message.type === 'buildAdded' && message.build){
-      if(message.build.ownerId!==palmonNetwork.id) palmonNetwork.remoteBuilds.set(message.build.id,message.build);
+      if(message.build.clientBuildId != null){
+        walls = walls.filter(w => String(w.id) !== String(message.build.clientBuildId));
+      }
+      palmonNetwork.serverBuilds.set(String(message.build.id), message.build);
+      syncServerBuildViews();
     }
     if(message.type === 'buildUpdated' && message.build){
-      if(message.build.ownerId!==palmonNetwork.id) palmonNetwork.remoteBuilds.set(message.build.id,message.build);
-      else { const local=walls.find(w=>String(w.id)===String(message.build.clientBuildId)); if(local) local.hp=message.build.hp; }
+      palmonNetwork.serverBuilds.set(String(message.build.id), message.build);
+      syncServerBuildViews();
     }
     if(message.type === 'buildRemoved' && message.id){
-      palmonNetwork.remoteBuilds.delete(message.id);
-      if(message.ownerId===palmonNetwork.id) walls=walls.filter(w=>String(w.id)!==String(message.clientBuildId));
+      palmonNetwork.serverBuilds.delete(String(message.id));
+      syncServerBuildViews();
+    }
+    if(message.type === 'afkKick'){
+      palmonNetwork.afkKicked = true;
+      showPrompt('REMOVED FOR INACTIVITY · MOVE TO RECONNECT', 3500);
     }
     if(message.type === 'playerDamage') damagePlayer(Number(message.damage)||0);
-    if(message.type === 'mapReset' && message.mapSeed) applyMapSeed(message.mapSeed,true);
+    if(message.type === 'mapReset' && (message.mapSeed || message.seed)){
+      if(Array.isArray(message.builds)) replaceServerBuildSnapshot(message.builds);
+      applyMapSeed(message.mapSeed || message.seed,true);
+    }
     if(message.type === 'playerInteraction' || message.type === 'interact'){
       const fromName = (message.from && message.from.name) || message.fromName || 'A player';
       showPrompt(fromName + ' interacted with you!',1500);
@@ -2718,6 +3184,10 @@ function connectPalmonNetwork(){
     palmonNetwork.serverTeams = [];
     renderTeamStatus();
     renderTeamDirectory();
+    if(palmonNetwork.afkKicked){
+      if(started) showPrompt('AFK REMOVAL · MOVE TO REJOIN', 3000);
+      return;
+    }
     if(started) showPrompt('MULTIPLAYER DISCONNECTED · RECONNECTING...',1800);
     schedulePalmonReconnect();
   });
@@ -2846,6 +3316,7 @@ function render(){
 }
 
 function syncHUD(){
+  renderInventoryHotbar();
   document.getElementById('hpFill').style.width = clamp(player.hp/player.maxHp,0,1)*100+'%';
   document.getElementById('hpNum').textContent = Math.max(0,Math.round(player.hp))+'/'+player.maxHp;
   document.getElementById('woodNum').textContent = player.wood;
@@ -3065,6 +3536,7 @@ if(craftButton) craftButton.addEventListener('touchstart', (e) => {
 
 window.toggleUpgradeModal = toggleUpgradeModal;
 window.toggleCraftingModal = toggleCraftingModal;
+window.toggleInventoryModal = toggleInventoryModal;
 
 })();
 </script>

@@ -93,6 +93,29 @@
 @media (pointer: coarse) {
   #mobile-controls { display: block !important; }
 }
+
+#palmonChat{position:absolute;left:14px;bottom:14px;z-index:12;width:min(330px,42vw);padding:8px;pointer-events:auto;font-size:11px;}
+.chat-head,.chat-head>div,.voice-row{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.chat-head{color:var(--amber);margin-bottom:6px;}
+.chat-head button,.voice-row button,#chatForm button{border:1px solid var(--amber);background:#242c22;color:var(--ink);border-radius:4px;padding:5px 8px;font:inherit;cursor:pointer;}
+#chatMessages{height:112px;overflow-y:auto;background:rgba(0,0,0,.28);padding:6px;border-radius:4px;line-height:1.45;user-select:text;}
+.chat-line{overflow-wrap:anywhere;margin:2px 0;color:var(--ink);}.chat-line b{color:var(--amber)}.chat-system{color:#9ca3af;font-style:italic;}
+#chatForm{display:flex;gap:5px;margin-top:6px;}#chatInput{min-width:0;flex:1;background:#0c100d;border:1px solid var(--panel-line);color:var(--ink);padding:7px;border-radius:4px;font-size:11px;user-select:text;}
+.voice-row{margin-top:6px;color:var(--ink-dim);font-size:10px;}.voice-row button.active{background:#245b35;color:#d9ffe0;}
+#shieldCraftModal{z-index:42;}
+@media(max-width:700px){
+ #palmonChat{left:7px;bottom:124px;width:min(245px,58vw);padding:5px;font-size:9px;}
+ #chatMessages{height:76px;padding:4px;}#chatInput{font-size:10px;padding:5px;}#chatForm button,.chat-head button,.voice-row button{padding:4px 6px;font-size:9px;}
+ #action-buttons{gap:5px!important;bottom:8px!important;right:7px!important;grid-template-columns:repeat(3,42px)!important;}
+ .mobile-btn{width:42px!important;height:42px!important;font-size:10px!important;border-width:1px!important;}
+ #joystick-zone{width:112px!important;height:112px!important;left:6px!important;bottom:7px!important;}
+ #joystick-base,#aim-base{width:88px!important;height:88px!important;}
+ #joystick-stick,#aim-stick{width:36px!important;height:36px!important;}
+ #aim-zone{width:112px!important;height:112px!important;right:155px!important;bottom:7px!important;}
+ .inventory-columns{grid-template-columns:1fr!important;}
+}
+@media(max-width:420px){#palmonChat{width:54vw;}#aim-zone{right:142px!important;}#vitals{width:220px!important;padding:7px!important;}#armyPanel{width:150px!important;}}
+
   :root{
     --bg-deep:#060807; --panel:#121813; --panel-line:#2a3a2b;
     --steel:#3f4a3d; --amber:#e8a33d; --amber-dim:#8a641f;
@@ -303,10 +326,40 @@
     #startOverlay > div{max-width:90vw !important;font-size:11px !important;padding:12px !important;margin-bottom:18px !important;}
     #startBtn{margin-top:14px;padding:12px 30px;font-size:13px;}
   }
+
+  /* Mobile landscape lock fallback */
+  #rotateOverlay{position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;
+    padding:24px;background:rgba(4,7,5,.98);text-align:center;pointer-events:auto;}
+  #rotateOverlay .rotate-card{max-width:360px;color:var(--ink);}
+  #rotateOverlay .rotate-icon{font-size:64px;line-height:1;margin-bottom:18px;display:block;}
+  #rotateOverlay h2{margin:0 0 10px;color:var(--amber);font-size:22px;letter-spacing:2px;}
+  #rotateOverlay p{margin:0;color:var(--ink-dim);font-size:13px;line-height:1.6;}
+  #retryLandscapeBtn{margin-top:18px;padding:11px 18px;border:1px solid var(--amber);border-radius:5px;
+    background:var(--amber);color:#17130d;font-weight:900;cursor:pointer;}
+
+  /* Keep the compact mobile controls as the final override. */
+  @media (pointer: coarse), (max-width:700px){
+    #action-buttons{gap:5px!important;bottom:8px!important;right:7px!important;grid-template-columns:repeat(3,42px)!important;}
+    .mobile-btn{width:42px!important;height:42px!important;font-size:10px!important;border-width:1px!important;}
+    #joystick-zone,#aim-zone{width:112px!important;height:112px!important;bottom:7px!important;}
+    #joystick-zone{left:6px!important;}
+    #aim-zone{right:155px!important;}
+    #joystick-base,#aim-base{width:88px!important;height:88px!important;}
+    #joystick-stick,#aim-stick{width:36px!important;height:36px!important;}
+  }
+
 </style>
 </head>
 <body>
 
+<div id="rotateOverlay" role="dialog" aria-modal="true" aria-label="Rotate device to landscape">
+  <div class="rotate-card">
+    <span class="rotate-icon" aria-hidden="true">📱 ↻</span>
+    <h2>ROTATE TO LANDSCAPE</h2>
+    <p>Turn your phone sideways to play Palmon. Your browser will try to switch to landscape automatically when the game starts.</p>
+    <button id="retryLandscapeBtn" type="button">TRY AUTO-ROTATE AGAIN</button>
+  </div>
+</div>
 <canvas id="game"></canvas><div id="mobile-controls" style="display: none;">
   <div id="joystick-zone" aria-label="Move player">
     <div id="joystick-base">
@@ -409,7 +462,7 @@
 
 <div class="hud panel" id="controls">
   <b>WASD</b> Move &nbsp; <b>Space</b> Dash &nbsp; <b>L-Click</b> Attack/Gather &nbsp; <b>R-Click / F</b> Command<br>
-  <b>E</b> Tame &nbsp; <b>C</b> Interact (Crafting) &nbsp; <b>I</b> Inventory &nbsp; <b>U</b> Upgrades &nbsp; <b>B</b> Build Mode &nbsp; <b>F</b> Follow/Attack/Farm/Hold &nbsp; <b>1-6</b> Structures
+  <b>E</b> Tame &nbsp; <b>C</b> Interact (Crafting) &nbsp; <b>I</b> Inventory &nbsp; <b>U</b> Upgrades &nbsp; <b>B</b> Build Mode &nbsp; <b>F</b> Follow/Attack/Farm/Hold &nbsp; <b>1-7</b> Structures
 </div>
 
 <div class="hud panel" id="buildBar">
@@ -419,6 +472,7 @@
   <div class="opt" id="opt4">4·Spike(15w)</div>
   <div class="opt" id="opt5">5·Heal Beacon(25w,25s)</div>
   <div class="opt" id="opt6">6·Weapon Smith(50w,50s)</div>
+  <div class="opt" id="opt7">7·Work Bench(40w,35s)</div>
 </div>
 
 <div class="hud panel" id="minimapWrap"><canvas id="minimap" width="160" height="160"></canvas></div>
@@ -446,6 +500,15 @@
   </div>
 </div>
 
+<div id="shieldCraftModal" class="modal-overlay">
+  <div class="modal-box" style="width:650px;max-width:94vw;">
+    <h2 class="modal-header">WORK BENCH · SHIELDS</h2>
+    <p style="text-align:center;color:var(--ink-dim);font-size:12px;">Craft a shield and equip it or store it for later.</p>
+    <div class="grid-list" id="shieldCraftingList"></div>
+    <div style="margin-top:16px;text-align:center;"><button class="btn-action" onclick="toggleShieldCraftingModal()">CLOSE</button></div>
+  </div>
+</div>
+
 <!-- Player Inventory -->
 <div id="inventoryModal" class="modal-overlay" aria-label="Player inventory">
   <div class="modal-box inventory-modal-box">
@@ -459,6 +522,10 @@
       <section class="inventory-section">
         <h3>POTIONS</h3>
         <div class="inventory-items" id="inventoryPotions"><div class="inventory-empty">No stored potions yet.</div></div>
+      </section>
+      <section class="inventory-section">
+        <h3>SHIELDS</h3>
+        <div class="inventory-items" id="inventoryShields"><div class="inventory-empty">No stored shields yet.</div></div>
       </section>
     </div>
     <div class="inventory-footer">
@@ -479,13 +546,20 @@
   </div>
 </div>
 
+<div id="palmonChat" class="panel" aria-label="Multiplayer chat">
+  <div class="chat-head"><b>PALMON CHAT</b><div><button id="chatTeamMode" type="button">GLOBAL</button><button id="chatMinimize" type="button">−</button></div></div>
+  <div id="chatMessages" aria-live="polite"><div class="chat-system">Welcome to Palmon chat.</div></div>
+  <form id="chatForm"><input id="chatInput" maxlength="240" autocomplete="off" placeholder="Message players…"><button type="submit">SEND</button></form>
+  <div class="voice-row"><button id="voiceToggle" type="button">🎙 START VOICE</button><span id="voiceStatus">Voice off</span></div>
+</div>
+
 <div id="startOverlay">
   <h1>ARMY.IO 2.0</h1>
   <div style="color:var(--ink-dim);letter-spacing:4px;font-size:14px;margin-bottom:30px;">THE COMMANDER UPDATE</div>
   <div style="max-width:600px;color:var(--ink);font-size:13px;line-height:1.8;border-top:1px solid var(--panel-line);border-bottom:1px solid var(--panel-line);padding:20px;margin-bottom:30px;">
     Survive, Build, and Conquer! Craft <b>16 new Weapons</b> at the Weapon Smith.<br>
     Upgrade <b>12 HQ Stats</b>. Watch out for up to <b>3 AI Bot Players</b> roaming the map with their own armies—killing them drops <b>Legendary Potions</b> and releases their soldiers.<br>
-    Press <b>B</b> to Build. Press <b>C</b> or USE near any Weapon Smith to Craft. Choose <b>CRAFT & EQUIP</b> or <b>CRAFT & STORE</b>. Collect potions and choose to use or store them. Press <b>I</b> or 🎒 BAG to open Inventory.<br>
+    Press <b>B</b> to Build. Press <b>C</b> or USE near a Weapon Smith to craft weapons, or a Work Bench to craft shields. Choose <b>CRAFT & EQUIP</b> or <b>CRAFT & STORE</b>. Collect potions and choose to use or store them. Press <b>I</b> or 🎒 BAG to open Inventory.<br>
     <i>Legendary soldiers feature unique halos and neon graphics!</i>
   </div>
   <button id="startBtn">DROP IN</button>
@@ -527,7 +601,20 @@ const GUNS = [
   {id:'dar', name:"Dragon AR", rarity:"Legendary", color:"#f59e0b", dmg:45, rate:160, proj:950, ranged:true, type:"ar", cost:{stone:500, kills:40}, isFlame:true},
   {id:'ominigun', name:"Obsidian Minigun", rarity:"Legendary", color:"#f59e0b", dmg:28, rate:70, proj:900, ranged:true, type:"minigun", cost:{wood:300, stone:600, kills:50}},
   {id:'tsniper', name:"Thunder Sniper", rarity:"Legendary", color:"#f59e0b", dmg:120, rate:900, proj:1400, ranged:true, type:"railgun", cost:{stone:700, kills:60}, explosive:true},
-  {id:'hrocket', name:"Hellfire Rocket Launcher", rarity:"Legendary", color:"#f59e0b", dmg:90, rate:1200, proj:650, ranged:true, type:"rocket", cost:{wood:500, stone:500, kills:75}, explosive:true, big:true}
+  {id:'hrocket', name:"Hellfire Rocket Launcher", rarity:"Legendary", color:"#f59e0b", dmg:90, rate:1200, proj:650, ranged:true, type:"rocket", cost:{wood:500, stone:500, kills:75}, explosive:true, big:true},
+  {id:'spear_wood',name:'Wooden Spear',rarity:'Common',color:'#b88752',dmg:32,rate:520,proj:0,ranged:false,type:'spear',reach:112,cost:{wood:65}},
+  {id:'spear_stone',name:'Stone Spear',rarity:'Common',color:'#9ca3af',dmg:46,rate:560,proj:0,ranged:false,type:'spear',reach:120,cost:{wood:90,stone:35}},
+  {id:'spear_iron',name:'Iron Spear',rarity:'Rare',color:'#60a5fa',dmg:64,rate:590,proj:0,ranged:false,type:'spear',reach:128,cost:{wood:140,stone:110}},
+  {id:'spear_steel',name:'Steel Spear',rarity:'Epic',color:'#a78bfa',dmg:86,rate:620,proj:0,ranged:false,type:'spear',reach:136,cost:{wood:220,stone:210,kills:8}},
+  {id:'spear_titan',name:'Titan Spear',rarity:'Legendary',color:'#f59e0b',dmg:115,rate:660,proj:0,ranged:false,type:'spear',reach:148,cost:{wood:350,stone:360,kills:20}}
+];
+
+const SHIELDS = [
+  {id:'shield_wood',name:'Wooden Shield',rarity:'Common',color:'#b88752',reduction:15,cost:{wood:70}},
+  {id:'shield_iron',name:'Iron Shield',rarity:'Rare',color:'#9ca3af',reduction:25,cost:{wood:100,stone:90}},
+  {id:'shield_spike',name:'Spike Shield',rarity:'Epic',color:'#a78bfa',reduction:30,reflect:0.50,cost:{wood:180,stone:220,kills:8}},
+  {id:'shield_poison',name:'Poison Shield',rarity:'Epic',color:'#65c466',reduction:47,poison:{damage:5,interval:1000,duration:4000},cost:{wood:220,stone:260,kills:12}},
+  {id:'shield_titan',name:'Titan Guard',rarity:'Legendary',color:'#f59e0b',reduction:55,cost:{wood:350,stone:420,kills:25}}
 ];
 
 /* ============================= SOLDIERS ============================= */
@@ -638,7 +725,10 @@ let player = {
 };
 
 const INVENTORY_SAVE_KEY = 'armyio2_inventory_v1';
-let inventory = {weapons:[], potions:[]};
+let inventory = {weapons:[], potions:[], shields:[]};
+let equippedShield = null;
+let shieldPoisonUntil = 0, shieldPoisonNextTick = 0;
+let shieldCraftModalOpen = false;
 let inventoryModalOpen = false;
 let potionChoiceOpen = false;
 let pendingPotionChoices = [];
@@ -650,6 +740,8 @@ function saveInventoryProgress(){
       equippedWeaponId:player.weapon?.id || 'knife',
       weapons:inventory.weapons,
       potions:inventory.potions,
+      shields:inventory.shields,
+      equippedShieldId:equippedShield?.id || null,
       savedAt:Date.now()
     }));
   }catch(err){ console.warn('Could not save inventory:', err); }
@@ -674,17 +766,19 @@ function loadInventoryProgress(){
     };
     inventory.weapons=cleanStacks(data.weapons,new Set(GUNS.map(g=>g.id)));
     inventory.potions=cleanStacks(data.potions,new Set(POTIONS.map(p=>p.id)));
+    inventory.shields=cleanStacks(data.shields,new Set(SHIELDS.map(p=>p.id)));
+    equippedShield=SHIELDS.find(sh=>sh.id===data.equippedShieldId)||null;
     const equipped=GUNS.find(g=>g.id===data.equippedWeaponId);
     if(equipped) player.weapon=equipped;
     return true;
   }catch(err){ console.warn('Could not load inventory:',err); return false; }
 }
 function getInventoryTotal(){
-  return [...inventory.weapons,...inventory.potions].reduce((sum,item)=>sum+item.count,0);
+  return [...inventory.weapons,...inventory.potions,...inventory.shields].reduce((sum,item)=>sum+item.count,0);
 }
 function addInventoryStack(kind,id,amount=1){
-  const collection=kind==='weapon'?inventory.weapons:kind==='potion'?inventory.potions:null;
-  const definition=kind==='weapon'?GUNS.find(x=>x.id===id):kind==='potion'?POTIONS.find(x=>x.id===id):null;
+  const collection=kind==='weapon'?inventory.weapons:kind==='potion'?inventory.potions:kind==='shield'?inventory.shields:null;
+  const definition=kind==='weapon'?GUNS.find(x=>x.id===id):kind==='potion'?POTIONS.find(x=>x.id===id):kind==='shield'?SHIELDS.find(x=>x.id===id):null;
   if(!collection || !definition) return false;
   const existing=collection.find(x=>x.id===id);
   if(existing) existing.count=Math.min(999,existing.count+Math.max(1,Math.floor(amount)));
@@ -693,7 +787,7 @@ function addInventoryStack(kind,id,amount=1){
   return true;
 }
 function removeInventoryStack(kind,id,amount=1){
-  const collection=kind==='weapon'?inventory.weapons:kind==='potion'?inventory.potions:null;
+  const collection=kind==='weapon'?inventory.weapons:kind==='potion'?inventory.potions:kind==='shield'?inventory.shields:null;
   if(!collection) return false;
   const index=collection.findIndex(x=>x.id===id);
   if(index<0 || collection[index].count<amount) return false;
@@ -908,14 +1002,40 @@ function resize(){
   canvas.style.width = cssW + 'px';
   canvas.style.height = cssH + 'px';
 }
-window.addEventListener('resize', resize);
-window.addEventListener('orientationchange', () => setTimeout(resize, 50));
+function isTouchScreenDevice(){
+  return window.matchMedia('(pointer: coarse)').matches ||
+    'ontouchstart' in window || navigator.maxTouchPoints > 0;
+}
+function updateLandscapePrompt(){
+  const overlay=document.getElementById('rotateOverlay');
+  if(!overlay) return;
+  const portrait=window.innerHeight>window.innerWidth;
+  overlay.style.display=(started && isTouchScreenDevice() && portrait)?'flex':'none';
+}
+async function requestMobileLandscape(){
+  if(!isTouchScreenDevice()) return;
+  const root=document.documentElement;
+  try{
+    // Fullscreen is required by several mobile browsers before they allow orientation locking.
+    if(!document.fullscreenElement && typeof root.requestFullscreen==='function'){
+      try{ await root.requestFullscreen(); }catch(fullscreenError){ /* Continue: some browsers allow locking without fullscreen. */ }
+    }
+  }catch(error){ /* Manual landscape prompt remains available. */ }
+  try{
+    const orientation=window.screen && window.screen.orientation;
+    if(orientation && typeof orientation.lock==='function') await orientation.lock('landscape');
+  }catch(error){ /* iOS Safari and some embedded browsers do not support orientation locking. */ }
+  updateLandscapePrompt();
+}
+window.addEventListener('resize',()=>{resize();updateLandscapePrompt();});
+window.addEventListener('orientationchange',()=>setTimeout(()=>{resize();updateLandscapePrompt();},120));
 resize();
 
 function initWorld(){
   resources = []; walls = []; projectiles = []; floaters = [];
   potionDrops = []; shockwaves = []; particles = []; supplyCrates = []; bots = [];
   player.weapon = GUNS[0];
+  loadInventoryProgress();
   player.kills = 0; player.wood = 50; player.stone = 50;
   
   // Load permanent HQ upgrades saved in this browser.
@@ -1055,7 +1175,18 @@ function armyList(ownerId=null){
   return soldiers.filter(s=> s.state==='tamed' && (ownerId === null ? (s.ownerId==='player' || s.ownerId==null) : s.ownerId===ownerId)); 
 }
 function hostileList(){ return soldiers.filter(s=>s.state==='hostile'); }
-function isEnemyNetworkPlayer(remote){ return remote && remote.id !== palmonNetwork.id && (!palmonNetwork.teamId || !remote.teamId || remote.teamId !== palmonNetwork.teamId); }
+function getCurrentNetworkTeamId(){
+  if(palmonNetwork.teamId != null && palmonNetwork.teamId !== '') return String(palmonNetwork.teamId);
+  const own = palmonNetwork.id != null ? palmonNetwork.knownPlayers.get(String(palmonNetwork.id)) : null;
+  return own && own.teamId != null && own.teamId !== '' ? String(own.teamId) : null;
+}
+function isEnemyNetworkPlayer(remote){
+  if(!remote || remote.id == null || String(remote.id) === String(palmonNetwork.id)) return false;
+  const ownTeam = getCurrentNetworkTeamId();
+  const theirTeam = remote.teamId != null && remote.teamId !== '' ? String(remote.teamId) : null;
+  // Players with no team can fight anyone; only members of the same team are allies.
+  return !(ownTeam && theirTeam && ownTeam === theirTeam);
+}
 function sendPalmonMessage(message){
   try {
     if(palmonNetwork.ws && palmonNetwork.ws.readyState===WebSocket.OPEN){
@@ -1153,7 +1284,7 @@ function damageCombatTarget(target, dmg, side='ally', shooter=null){
     return;
   }
   if(target===player){
-    if(side==='enemy') damagePlayer(dmg);
+    if(side==='enemy') damagePlayer(dmg,null,shooter);
     return;
   }
   if(walls.includes(target)){
@@ -1214,7 +1345,7 @@ function damageBot(b, dmg){
   }
 }
 
-function damagePlayer(dmg){
+function damagePlayer(dmg, attackerId=null, attackerEntity=null){
   if(!player.alive || player.dashTimer > 0 || performance.now() < player.invulnUntil) return;
   const now = performance.now();
   if(now < player.shieldUntil && player.shieldHits > 0){
@@ -1225,8 +1356,11 @@ function damagePlayer(dmg){
     return;
   }
   
+  const shieldReduction = equippedShield ? (equippedShield.reduction||0)/100 : 0;
   const armorMult = 1 - (getStat('armor') * 0.08);
-  const actualDmg = dmg * armorMult;
+  const actualDmg = dmg * (1-shieldReduction) * armorMult;
+  if(equippedShield?.reflect){if(attackerId && palmonNetwork.ws?.readyState===WebSocket.OPEN)sendPalmonMessage({type:'playerDamage',targetId:String(attackerId),damage:Math.max(1,Math.round(dmg*equippedShield.reflect)),attackerId:palmonNetwork.id});else if(attackerEntity){if(soldiers.includes(attackerEntity))damageSoldier(attackerEntity,dmg*equippedShield.reflect,false);else if(bots.includes(attackerEntity))damageBot(attackerEntity,dmg*equippedShield.reflect);}spawnFloater(player.x,player.y-58,'REFLECTED 50%','#c4a7ff');}
+  if(equippedShield?.poison && (attackerId||attackerEntity)){shieldPoisonUntil=performance.now()+equippedShield.poison.duration;shieldPoisonNextTick=performance.now()+equippedShield.poison.interval;player.poisonAttackerId=attackerId?String(attackerId):null;player.poisonAttackerEntity=attackerEntity||null;}
   player.hp -= actualDmg;
   player.lastHit = now;
   addScreenshake(8);
@@ -1295,8 +1429,9 @@ function makeInventoryCard(icon,name,detail,count,buttonLabel,onClick,rarityClas
 function renderInventory(){
   const weaponsEl=document.getElementById('inventoryWeapons');
   const potionsEl=document.getElementById('inventoryPotions');
+  const shieldsEl=document.getElementById('inventoryShields');
   if(!weaponsEl || !potionsEl) return;
-  weaponsEl.textContent=''; potionsEl.textContent='';
+  weaponsEl.textContent=''; potionsEl.textContent=''; if(shieldsEl) shieldsEl.textContent='';
   const equipped=document.createElement('div');
   equipped.className='inventory-empty';
   equipped.textContent='Currently equipped: '+player.weapon.name;
@@ -1318,8 +1453,13 @@ function renderInventory(){
     potionRows++;
   }
   if(!potionRows){ const empty=document.createElement('div'); empty.className='inventory-empty'; empty.textContent='No stored potions. Find a potion drop and choose STORE.'; potionsEl.appendChild(empty); }
+  if(shieldsEl){
+    const equippedShieldRow=document.createElement('div'); equippedShieldRow.className='inventory-empty'; equippedShieldRow.textContent='Equipped: '+(equippedShield?equippedShield.name+' ('+equippedShield.reduction+'% reduction)':'None'); shieldsEl.appendChild(equippedShieldRow);
+    for(const item of inventory.shields){const sh=SHIELDS.find(x=>x.id===item.id);if(!sh)continue;shieldsEl.appendChild(makeInventoryCard('🛡️',sh.name,sh.reduction+'% damage reduction'+(sh.reflect?' · Reflects 50%':'')+(sh.poison?' · Poison 5/sec for 4 sec':''),item.count,'EQUIP',()=>equipStoredShield(sh.id)));}
+    if(!inventory.shields.length){const empty=document.createElement('div');empty.className='inventory-empty';empty.textContent='No stored shields. Craft one at a Work Bench.';shieldsEl.appendChild(empty);}
+  }
   const summary=document.getElementById('inventorySummary');
-  if(summary) summary.textContent=`${getInventoryTotal()} stored items · Equipped weapon: ${player.weapon.name}`;
+  if(summary) summary.textContent=`${getInventoryTotal()} stored items · Equipped weapon: ${player.weapon.name} · Shield: ${equippedShield?.name||'None'}`;
   renderInventoryHotbar();
 }
 function toggleInventoryModal(force){
@@ -1434,6 +1574,7 @@ document.addEventListener('keydown', e=>{
     if(e.key==='4'){ buildKind='spike'; updateBuildBarUI(); }
     if(e.key==='5'){ buildKind='heal_beacon'; updateBuildBarUI(); }
     if(e.key==='6'){ buildKind='weapon_smith'; updateBuildBarUI(); }
+    if(e.key==='7'){ buildKind='work_bench'; updateBuildBarUI(); }
   }
 }, true);
 
@@ -1528,9 +1669,9 @@ function showPrompt(message, ms=1200){
   promptTimer = setTimeout(() => { prompt.style.display='none'; promptTimer=null; }, Math.max(0, Number(ms)||0));
 }
 function updateBuildBarUI(){
-  for(let i=1; i<=6; i++){
+  for(let i=1; i<=7; i++){
     const el = document.getElementById('opt'+i);
-    if(el) el.className = 'opt' + ((buildKind==='wood'&&i===1)||(buildKind==='stone'&&i===2)||(buildKind==='turret'&&i===3)||(buildKind==='spike'&&i===4)||(buildKind==='heal_beacon'&&i===5)||(buildKind==='weapon_smith'&&i===6) ? ' active':'');
+    if(el) el.className = 'opt' + ((buildKind==='wood'&&i===1)||(buildKind==='stone'&&i===2)||(buildKind==='turret'&&i===3)||(buildKind==='spike'&&i===4)||(buildKind==='heal_beacon'&&i===5)||(buildKind==='weapon_smith'&&i===6)||(buildKind==='work_bench'&&i===7) ? ' active':'');
   }
 }
 
@@ -1541,9 +1682,10 @@ function bindBuildBarButtons(){
     3: 'turret',
     4: 'spike',
     5: 'heal_beacon',
-    6: 'weapon_smith'
+    6: 'weapon_smith',
+    7: 'work_bench'
   };
-  for(let i=1; i<=6; i++){
+  for(let i=1; i<=7; i++){
     const el = document.getElementById('opt'+i);
     if(!el) continue;
     const kind = buildMap[i];
@@ -1645,6 +1787,18 @@ window.craftWeapon = function(id, mode='equip'){
   renderCraftingList(); renderInventory(); syncHUD();
 };
 
+
+function renderShieldCraftingList(){
+ const container=document.getElementById('shieldCraftingList');if(!container)return;container.textContent='';
+ for(const sh of SHIELDS){const c=sh.cost||{},parts=[];let can=true;if(c.wood){parts.push(c.wood+' Wood');if(player.wood<c.wood)can=false;}if(c.stone){parts.push(c.stone+' Stone');if(player.stone<c.stone)can=false;}if(c.kills){parts.push(c.kills+' Kills');if(player.kills<c.kills)can=false;}
+  const card=document.createElement('div');card.className='grid-card';const info=document.createElement('div');const name=document.createElement('b');name.textContent='🛡️ '+sh.name;name.style.color=sh.color;const detail=document.createElement('div');detail.style.cssText='font-size:11px;color:#aaa;margin-top:5px';detail.textContent=sh.reduction+'% damage reduction'+(sh.reflect?' · reflects 50% of damage':'')+(sh.poison?' · deals 5 poison damage each second for 4 seconds':'');const cost=document.createElement('div');cost.style.cssText='font-size:11px;color:var(--ink-dim);margin-top:4px';cost.textContent='Cost: '+parts.join(', ');info.append(name,detail,cost);const actions=document.createElement('div');actions.className='craft-action-row';const equip=document.createElement('button');equip.className='btn-action';equip.textContent='CRAFT & EQUIP';equip.disabled=!can;equip.onclick=()=>craftShield(sh.id,'equip');const store=document.createElement('button');store.className='btn-action';store.textContent='CRAFT & STORE';store.disabled=!can;store.onclick=()=>craftShield(sh.id,'store');actions.append(equip,store);card.append(info,actions);container.append(card);
+ }
+}
+function craftShield(id,mode='equip'){const sh=SHIELDS.find(x=>x.id===id);if(!sh)return;const c=sh.cost||{};if((c.wood&&player.wood<c.wood)||(c.stone&&player.stone<c.stone)||(c.kills&&player.kills<c.kills)){showPrompt('Not enough resources.',1000);return;}player.wood-=c.wood||0;player.stone-=c.stone||0;player.kills-=c.kills||0;if(mode==='store'){addInventoryStack('shield',id,1);showPrompt(sh.name+' stored.',1200);}else{if(equippedShield)addInventoryStack('shield',equippedShield.id,1);equippedShield=sh;showPrompt('EQUIPPED '+sh.name,1200);}saveInventoryProgress();renderInventory();renderShieldCraftingList();syncHUD();}
+function equipStoredShield(id){const idx=inventory.shields.findIndex(x=>x.id===id);if(idx<0)return;const item=inventory.shields[idx];if(equippedShield)addInventoryStack('shield',equippedShield.id,1);equippedShield=SHIELDS.find(x=>x.id===id)||null;removeInventoryStack('shield',id,1);saveInventoryProgress();renderInventory();syncHUD();showPrompt('Equipped '+(equippedShield?.name||'shield'),1200);}
+function toggleShieldCraftingModal(){shieldCraftModalOpen=!shieldCraftModalOpen;const el=document.getElementById('shieldCraftModal');if(el)el.style.display=shieldCraftModalOpen?'flex':'none';if(shieldCraftModalOpen)renderShieldCraftingList();}
+window.toggleShieldCraftingModal=toggleShieldCraftingModal;
+
 /* ============================= UPDATE LOOPS ============================= */
 function tryInteract(){
   if(buildMode) return;
@@ -1655,7 +1809,7 @@ function tryInteract(){
   let nearestSmithD = 125;
   const allBuilds = [...walls, ...palmonNetwork.remoteBuilds.values()];
   for(const build of allBuilds){
-    if(!build || build.kind !== 'weapon_smith') continue;
+    if(!build || (build.kind !== 'weapon_smith' && build.kind !== 'work_bench')) continue;
     const d = dist(player.x, player.y, build.x, build.y);
     if(d < nearestSmithD){
       nearestSmith = build;
@@ -1668,8 +1822,8 @@ function tryInteract(){
     const owner = ownerId != null ? palmonNetwork.knownPlayers.get(String(ownerId)) : null;
     const isOwn = nearestSmith.ownedByYou === true || String(ownerId) === String(palmonNetwork.id) || ownerId === 'player' || ownerId === 'local';
     const ownerLabel = isOwn ? 'your' : ((owner && owner.name) ? owner.name + "'s" : "another player's");
-    showPrompt('USING ' + ownerLabel.toUpperCase() + ' WEAPON SMITH', 1100);
-    toggleCraftingModal();
+    if(nearestSmith.kind==='work_bench'){showPrompt('USING '+ownerLabel.toUpperCase()+' WORK BENCH',1100);toggleShieldCraftingModal();}
+    else {showPrompt('USING ' + ownerLabel.toUpperCase() + ' WEAPON SMITH', 1100);toggleCraftingModal();}
     return;
   }
 
@@ -1723,6 +1877,7 @@ function tryPlaceWall(){
   else if(buildKind==='spike'){ c_w=15; hp=200; }
   else if(buildKind==='heal_beacon'){ c_w=25; c_s=25; hp=200; }
   else if(buildKind==='weapon_smith'){ c_w=50; c_s=50; hp=300; radius=25; }
+  else if(buildKind==='work_bench'){ c_w=40; c_s=35; hp=280; radius=24; }
 
   if(player.wood < c_w || player.stone < c_s){ showPrompt('Not enough resources.', 1000); return; }
   player.wood -= c_w; player.stone -= c_s;
@@ -1735,6 +1890,7 @@ function tryPlaceWall(){
 
 function updatePlayer(dt){
   if(!player.alive) return;
+  if(equippedShield?.poison && (player.poisonAttackerId||player.poisonAttackerEntity) && performance.now()<shieldPoisonUntil && performance.now()>=shieldPoisonNextTick){shieldPoisonNextTick+=equippedShield.poison.interval;if(player.poisonAttackerId)sendPalmonMessage({type:'playerDamage',targetId:player.poisonAttackerId,damage:equippedShield.poison.damage,attackerId:palmonNetwork.id});else if(player.poisonAttackerEntity){if(soldiers.includes(player.poisonAttackerEntity))damageSoldier(player.poisonAttackerEntity,equippedShield.poison.damage,false);else if(bots.includes(player.poisonAttackerEntity))damageBot(player.poisonAttackerEntity,equippedShield.poison.damage);}spawnFloater(player.x,player.y-55,'POISON 5','#65c466');}
   if(inventoryModalOpen || potionChoiceOpen){ mouse.down=false; mobileActionDown=false; return; }
   let dx=0, dy=0;
   const stickX = mobileInput.x || 0;
@@ -1867,15 +2023,15 @@ function playerSwing(){
     let best = null, bestD = Infinity;
     for(const s of enemySoldiersForPlayer(true)){
       const d = dist(player.x, player.y, s.x, s.y);
-      if(d <= 80 && d < bestD){ best = s; bestD = d; }
+      if(d <= (w.reach||80) && d < bestD){ best = s; bestD = d; }
     }
     for(const b of bots){
       const d = dist(player.x, player.y, b.x, b.y);
-      if(d <= 80 && d < bestD){ best = b; bestD = d; }
+      if(d <= (w.reach||80) && d < bestD){ best = b; bestD = d; }
     }
     for(const remote of palmonNetwork.remotePlayers.values()){
       const d = dist(player.x, player.y, remote.x, remote.y);
-      if(isEnemyNetworkPlayer(remote) && d <= 80 && d < bestD){ best = {...remote, remotePlayer:true}; bestD = d; }
+      if(isEnemyNetworkPlayer(remote) && d <= (w.reach||80) && d < bestD){ best = {...remote, remotePlayer:true}; bestD = d; }
     }
     if(best) damageCombatTarget(best, baseDmg, 'ally');
     return;
@@ -2641,12 +2797,12 @@ function drawWall(w){
     ctx.fillStyle='#1e4d2b'; ctx.strokeStyle='#5fbf6c'; ctx.lineWidth=3;
     ctx.beginPath(); ctx.arc(sx, sy, w.radius, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle='#5fbf6c'; ctx.fillRect(sx-4, sy-10, 8, 20); ctx.fillRect(sx-10, sy-4, 20, 8);
-  } else if(w.kind==='weapon_smith'){
-    ctx.fillStyle='#2c2c2c'; ctx.strokeStyle='#f59e0b'; ctx.lineWidth=3;
+  } else if(w.kind==='weapon_smith'||w.kind==='work_bench'){
+    ctx.fillStyle='#2c2c2c'; ctx.strokeStyle=w.kind==='work_bench'?'#5b8d9a':'#f59e0b'; ctx.lineWidth=3;
     ctx.beginPath(); ctx.arc(sx, sy, w.radius, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle='#888'; ctx.fillRect(sx-12, sy-6, 24, 12); ctx.fillRect(sx-6, sy-12, 12, 24);
-    ctx.fillStyle='#f59e0b'; ctx.beginPath(); ctx.arc(sx, sy, 4, 0, 7); ctx.fill();
-    ctx.font = '10px monospace'; ctx.textAlign='center'; ctx.fillText('SMITH', sx, sy+35);
+    ctx.fillStyle=w.kind==='work_bench'?'#5b8d9a':'#f59e0b'; ctx.beginPath(); ctx.arc(sx, sy, 4, 0, 7); ctx.fill();
+    ctx.font = '10px monospace'; ctx.textAlign='center'; ctx.fillText(w.kind==='work_bench'?'WORK':'SMITH', sx, sy+35);
   } else {
     ctx.fillStyle = w.kind==='wood' ? '#8a5a2f' : '#787f86';
     ctx.strokeStyle = w.kind==='wood' ? '#4d3013' : '#4a4f54'; ctx.lineWidth=2;
@@ -2841,11 +2997,11 @@ function drawRemoteBuild(build){
     ctx.fillStyle='#1e4d2b'; ctx.strokeStyle='#5fbf6c'; ctx.lineWidth=3;
     ctx.beginPath(); ctx.arc(sx,sy,build.radius||22,0,7); ctx.fill(); ctx.stroke();
     ctx.fillStyle='#5fbf6c'; ctx.fillRect(sx-4,sy-10,8,20); ctx.fillRect(sx-10,sy-4,20,8);
-  } else if(build.kind==='weapon_smith'){
-    ctx.fillStyle='#2c2c2c'; ctx.strokeStyle='#f59e0b'; ctx.lineWidth=3;
+  } else if(build.kind==='weapon_smith'||build.kind==='work_bench'){
+    ctx.fillStyle='#2c2c2c'; ctx.strokeStyle=build.kind==='work_bench'?'#5b8d9a':'#f59e0b'; ctx.lineWidth=3;
     ctx.beginPath(); ctx.arc(sx,sy,build.radius||25,0,7); ctx.fill(); ctx.stroke();
     ctx.fillStyle='#888'; ctx.fillRect(sx-12,sy-6,24,12); ctx.fillRect(sx-6,sy-12,12,24);
-    ctx.fillStyle='#f59e0b'; ctx.beginPath(); ctx.arc(sx,sy,4,0,7); ctx.fill();
+    ctx.fillStyle=build.kind==='work_bench'?'#5b8d9a':'#f59e0b'; ctx.beginPath(); ctx.arc(sx,sy,4,0,7); ctx.fill();
   } else {
     ctx.fillStyle = build.kind==='wood' ? '#8a5a2f' : '#787f86';
     ctx.strokeStyle = build.kind==='wood' ? '#4d3013' : '#4a4f54'; ctx.lineWidth=2;
@@ -2925,7 +3081,8 @@ function renderTeamDirectory(){
       id, name,
       memberCount: Math.max(0, Number(raw.memberCount ?? raw.membersCount ?? (Array.isArray(raw.members) ? raw.members.length : 0)) || 0),
       maxMembers: Math.max(0, Number(raw.maxMembers ?? raw.capacity) || 0),
-      joinable: raw.joinable !== false && raw.isPrivate !== true && raw.private !== true && raw.closed !== true
+      joinable: raw.joinable !== false && raw.isPrivate !== true && raw.private !== true && raw.closed !== true,
+      serverJoinable: typeof raw.joinable === 'boolean' ? raw.joinable : null
     });
   }
 
@@ -2935,7 +3092,7 @@ function renderTeamDirectory(){
     const id = String(player.teamId || player.teamName);
     const name = String(player.teamName || player.teamId);
     onlineCounts.set(id, (onlineCounts.get(id) || 0) + 1);
-    if(!byId.has(id)) byId.set(id, {id, name, memberCount:0, maxMembers:0, joinable:true});
+    if(!byId.has(id)) byId.set(id, {id, name, memberCount:0, maxMembers:0, joinable:true, serverJoinable:null});
     const team = byId.get(id);
     if(!team.name || team.name === id) team.name = name;
   }
@@ -2983,7 +3140,7 @@ function renderTeamDirectory(){
     join.type = 'button';
     join.className = 'team-join-btn';
     const alreadyInTeam = !!palmonNetwork.teamId && String(palmonNetwork.teamId) === String(team.id);
-    const full = team.maxMembers > 0 && team.memberCount >= team.maxMembers && !alreadyInTeam;
+    const full = (team.serverJoinable === false || (team.serverJoinable == null && team.maxMembers > 0 && team.memberCount >= team.maxMembers)) && !alreadyInTeam;
     if(alreadyInTeam){
       join.textContent = 'YOUR TEAM';
       join.disabled = true;
@@ -2994,7 +3151,7 @@ function renderTeamDirectory(){
       join.textContent = 'JOIN';
       join.disabled = !palmonNetwork.connected;
       join.addEventListener('click', () => {
-        if(!sendPalmonMessage({type:'joinTeam', team:team.id})){
+        if(!sendPalmonMessage({type:'joinTeam', team:team.id, teamId:team.id, teamName:team.name})){
           showPrompt('MULTIPLAYER DISCONNECTED', 1400);
           return;
         }
@@ -3121,25 +3278,41 @@ function connectPalmonNetwork(){
     }
     if(message.type === 'playerJoined' || message.type === 'playerUpdated'){
       if(message.player && message.player.id===palmonNetwork.id){ palmonNetwork.teamId=message.player.teamId||null; palmonNetwork.teamName=message.player.teamName||null; renderTeamStatus(); }
-      if(message.player && message.player.id!==palmonNetwork.id) palmonNetwork.remotePlayers.set(message.player.id,message.player);
+      if(message.player && message.player.id!==palmonNetwork.id){palmonNetwork.remotePlayers.set(message.player.id,message.player);if(localVoiceStream)makeVoiceOffer(message.player.id);}
       renderPalmonLeaderboard(message.player ? [message.player] : [], message.teams, false);
     }
-    if(message.type === 'teamUpdated'){
-      palmonNetwork.teamId = message.team?.id || null;
-      palmonNetwork.teamName = message.team?.name || null;
+    if(message.type === 'teamUpdated' || message.type === 'teamJoined'){
+      const team = message.team || null;
+      palmonNetwork.teamId = team?.id || message.player?.teamId || null;
+      palmonNetwork.teamName = team?.name || message.player?.teamName || null;
       const own = palmonNetwork.knownPlayers.get(String(palmonNetwork.id)) || {id:palmonNetwork.id, name:'You'};
       own.teamId = palmonNetwork.teamId;
       own.teamName = palmonNetwork.teamName;
       if(palmonNetwork.id != null) palmonNetwork.knownPlayers.set(String(palmonNetwork.id), own);
+      if(message.player && message.player.id != null) palmonNetwork.knownPlayers.set(String(message.player.id), message.player);
+      if(Array.isArray(message.teams)) palmonNetwork.serverTeams = message.teams;
       renderTeamStatus();
       renderPalmonLeaderboard([], message.teams, false);
+      if(message.type === 'teamJoined') showPrompt('JOINED ' + (palmonNetwork.teamName || 'TEAM').toUpperCase(), 1800);
     }
     if(message.type === 'teamList' || message.type === 'teams'){
       renderPalmonLeaderboard([], message.teams || message.list || [], false);
+      if(message.ownTeam){
+        palmonNetwork.teamId = message.ownTeam.id || null;
+        palmonNetwork.teamName = message.ownTeam.name || null;
+        const own = palmonNetwork.knownPlayers.get(String(palmonNetwork.id)) || {id:palmonNetwork.id, name:'You'};
+        own.teamId = palmonNetwork.teamId;
+        own.teamName = palmonNetwork.teamName;
+        if(palmonNetwork.id != null) palmonNetwork.knownPlayers.set(String(palmonNetwork.id), own);
+        renderTeamStatus();
+      }
     }
     if(message.type === 'teamError') showPrompt(message.message || 'Team operation failed.',1800);
+    if(message.type==='chat') addChatLine(message.name||'Player',message.text||'');
+    if(message.type==='chatError') addChatLine('SYSTEM',message.message||'Chat message failed.',true);
+    if(message.type==='voiceSignal') handleVoiceSignal(message);
     if(message.type === 'playerLeft'){
-      palmonNetwork.remotePlayers.delete(message.id);
+      palmonNetwork.remotePlayers.delete(message.id);voicePeers.get(String(message.id))?.close();voicePeers.delete(String(message.id));document.getElementById('voice-'+message.id)?.remove();
       palmonNetwork.knownPlayers.delete(String(message.id));
       renderPalmonLeaderboard([], message.teams, false);
     }
@@ -3162,7 +3335,11 @@ function connectPalmonNetwork(){
       palmonNetwork.afkKicked = true;
       showPrompt('REMOVED FOR INACTIVITY · MOVE TO RECONNECT', 3500);
     }
-    if(message.type === 'playerDamage') damagePlayer(Number(message.damage)||0);
+    if(message.type === 'playerDamage'){
+      const damage = Number(message.damage) || 0;
+      damagePlayer(damage, message.attackerId || null);
+      if(damage > 0 && message.attackerName) spawnFloater(player.x, player.y-72, 'HIT BY ' + String(message.attackerName).slice(0,18), '#ff7777');
+    }
     if(message.type === 'mapReset' && (message.mapSeed || message.seed)){
       if(Array.isArray(message.builds)) replaceServerBuildSnapshot(message.builds);
       applyMapSeed(message.mapSeed || message.seed,true);
@@ -3299,7 +3476,7 @@ function render(){
     const gx = placement.x, gy = placement.y;
     ctx.globalAlpha = 0.5; ctx.beginPath();
     ctx.fillStyle = buildKind==='wood'?'#8a5a2f':buildKind==='stone'?'#787f86':buildKind==='turret'?'#c9a227':buildKind==='spike'?'#4a3f34':buildKind==='heal_beacon'?'#5fbf6c':'#f59e0b';
-    ctx.arc(gx-camera.x, gy-camera.y, buildKind==='weapon_smith'?25:22, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.arc(gx-camera.x, gy-camera.y, (buildKind==='weapon_smith'||buildKind==='work_bench')?25:22, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
   }
 
   if(mapChangePulse > 0){
@@ -3383,11 +3560,15 @@ function loop(now){
 }
 
 document.getElementById('startBtn').addEventListener('click', ()=>{
+  // This click is a user gesture, so mobile browsers can request fullscreen/orientation here.
+  requestMobileLandscape();
   document.getElementById('startOverlay').style.display='none';
   initWorld();
   if(Object.values(upgrades).some(u => u.lvl > 0)) showPrompt('UPGRADES LOADED', 1200);
   started = true; last = performance.now();
+  updateLandscapePrompt();
 });
+document.getElementById('retryLandscapeBtn')?.addEventListener('click',()=>requestMobileLandscape());
 
 requestAnimationFrame(loop);
 connectPalmonNetwork();
@@ -3537,6 +3718,21 @@ if(craftButton) craftButton.addEventListener('touchstart', (e) => {
 window.toggleUpgradeModal = toggleUpgradeModal;
 window.toggleCraftingModal = toggleCraftingModal;
 window.toggleInventoryModal = toggleInventoryModal;
+
+
+/* ============================= MULTIPLAYER CHAT & VOICE ============================= */
+const voicePeers=new Map();let localVoiceStream=null;let chatTeamOnly=false;const pendingVoiceSignals=[];
+function addChatLine(name,text,isSystem=false){const box=document.getElementById('chatMessages');if(!box)return;const row=document.createElement('div');row.className=isSystem?'chat-system':'chat-line';if(isSystem)row.textContent=text;else{const who=document.createElement('b');who.textContent=name+': ';row.append(who,document.createTextNode(text));}box.appendChild(row);while(box.children.length>70)box.removeChild(box.firstChild);box.scrollTop=box.scrollHeight;}
+function sendChatMessage(text){const clean=String(text||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,240);if(!clean)return;if(!sendPalmonMessage({type:'chat',text:clean,scope:chatTeamOnly?'team':'global'}))addChatLine('SYSTEM','Not connected to multiplayer.',true);}
+document.getElementById('chatForm')?.addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('chatInput');sendChatMessage(input.value);input.value='';});
+document.getElementById('chatTeamMode')?.addEventListener('click',e=>{chatTeamOnly=!chatTeamOnly;e.currentTarget.textContent=chatTeamOnly?'TEAM':'GLOBAL';});
+document.getElementById('chatMinimize')?.addEventListener('click',()=>{const box=document.getElementById('chatMessages'),form=document.getElementById('chatForm'),voice=document.querySelector('.voice-row');const hide=box.style.display!=='none';box.style.display=hide?'none':'block';form.style.display=hide?'none':'flex';voice.style.display=hide?'none':'flex';});
+async function startPalmonVoice(){if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){addChatLine('SYSTEM','Voice chat requires HTTPS and a browser with WebRTC.',true);return;}try{localVoiceStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});document.getElementById('voiceToggle').textContent='🎙 STOP VOICE';document.getElementById('voiceToggle').classList.add('active');document.getElementById('voiceStatus').textContent='Microphone on';while(pendingVoiceSignals.length)await handleVoiceSignal(pendingVoiceSignals.shift());for(const remote of palmonNetwork.remotePlayers.values())await makeVoiceOffer(remote.id);}catch(err){addChatLine('SYSTEM','Microphone permission was denied or unavailable.',true);}}
+function stopPalmonVoice(){if(localVoiceStream)localVoiceStream.getTracks().forEach(t=>t.stop());localVoiceStream=null;for(const [id,pc] of voicePeers){pc.close();}voicePeers.clear();document.getElementById('voiceToggle').textContent='🎙 START VOICE';document.getElementById('voiceToggle').classList.remove('active');document.getElementById('voiceStatus').textContent='Voice off';}
+async function makeVoicePeer(id){if(voicePeers.has(id))return voicePeers.get(id);const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});voicePeers.set(id,pc);if(localVoiceStream)localVoiceStream.getTracks().forEach(t=>pc.addTrack(t,localVoiceStream));pc.onicecandidate=e=>{if(e.candidate)sendPalmonMessage({type:'voiceSignal',targetId:id,signal:{candidate:e.candidate}});};pc.ontrack=e=>{let audio=document.getElementById('voice-'+id);if(!audio){audio=document.createElement('audio');audio.id='voice-'+id;audio.autoplay=true;audio.playsInline=true;document.body.appendChild(audio);}audio.srcObject=e.streams[0];audio.play().catch(()=>{});};pc.onconnectionstatechange=()=>{if(['failed','closed','disconnected'].includes(pc.connectionState)){pc.close();voicePeers.delete(id);document.getElementById('voice-'+id)?.remove();}};return pc;}
+async function makeVoiceOffer(id){if(!localVoiceStream||String(palmonNetwork.id)>=String(id)||voicePeers.has(String(id)))return;try{const pc=await makeVoicePeer(id);const offer=await pc.createOffer();await pc.setLocalDescription(offer);sendPalmonMessage({type:'voiceSignal',targetId:id,signal:{description:pc.localDescription}});}catch(err){console.warn('Voice offer failed',err);}}
+async function handleVoiceSignal(message){if(!localVoiceStream){pendingVoiceSignals.push(message);return;}const id=String(message.fromId||'');if(!id)return;try{const pc=await makeVoicePeer(id),sig=message.signal||{};if(sig.description){await pc.setRemoteDescription(sig.description);if(sig.description.type==='offer'){const answer=await pc.createAnswer();await pc.setLocalDescription(answer);sendPalmonMessage({type:'voiceSignal',targetId:id,signal:{description:pc.localDescription}});}}else if(sig.candidate){await pc.addIceCandidate(sig.candidate);}}catch(err){console.warn('Voice signal error',err);}}
+document.getElementById('voiceToggle')?.addEventListener('click',()=>localVoiceStream?stopPalmonVoice():startPalmonVoice());
 
 })();
 </script>

@@ -48,6 +48,16 @@ function cleanTeamName(value) {
     .slice(0, 24);
 }
 
+function hasSameTeam(a, b) {
+  const teamA = a && a.teamId != null ? String(a.teamId).trim() : '';
+  const teamB = b && b.teamId != null ? String(b.teamId).trim() : '';
+  return !!teamA && !!teamB && teamA === teamB;
+}
+
+function canDamagePlayer(attacker, target) {
+  return !!attacker && !!target && attacker.id !== target.id && !hasSameTeam(attacker, target);
+}
+
 function publicTeam(team) {
   return {
     id: team.id,
@@ -64,8 +74,13 @@ function teamList() {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 }
 
-function sendTeamList(ws) {
-  send(ws, { type: 'teamList', teams: teamList() });
+function sendTeamList(ws, player = null) {
+  const ownTeam = player && player.teamId ? teams.get(player.teamId) : null;
+  send(ws, {
+    type: 'teamList',
+    teams: teamList(),
+    ownTeam: ownTeam ? publicTeam(ownTeam) : null
+  });
 }
 
 function broadcastTeamList() {
@@ -89,11 +104,16 @@ function updatePlayerTeam(player) {
   if (!team) {
     player.teamId = null;
     player.teamName = null;
-    send(player.ws, { type: 'teamUpdated', team: null });
   } else {
     player.teamName = team.name;
-    send(player.ws, { type: 'teamUpdated', team: publicTeam(team) });
   }
+  const packet = {
+    type: 'teamUpdated',
+    team: team ? publicTeam(team) : null,
+    teams: teamList(),
+    player: publicPlayer(player)
+  };
+  send(player.ws, packet);
   broadcast({ type: 'playerUpdated', player: publicPlayer(player) });
   broadcastTeamList();
 }
@@ -141,8 +161,8 @@ function json(res, code, data) {
 }
 
 const server = http.createServer((req, res) => {
-  if (req.url === '/health') return json(res, 200, { ok: true, players: players.size, builds: builds.size, stationaryTimeoutMs: STATIONARY_TIMEOUT_MS, mapSeed, mapRotateMs: MAP_ROTATE_MS, buildingPersistence: 'map-rotation-only' });
-  if (req.url === '/api/status') return json(res, 200, { ok: true, players: players.size, builds: builds.size, stationaryTimeoutMs: STATIONARY_TIMEOUT_MS, mapSeed, mapRotateMs: MAP_ROTATE_MS, buildingPersistence: 'map-rotation-only' });
+  if (req.url === '/health') return json(res, 200, { ok: true, players: players.size, builds: builds.size, stationaryTimeoutMs: STATIONARY_TIMEOUT_MS, mapSeed, mapRotateMs: MAP_ROTATE_MS, buildingPersistence: 'map-rotation-only', chat: true, voiceSignaling: true, pvp: true });
+  if (req.url === '/api/status') return json(res, 200, { ok: true, players: players.size, builds: builds.size, stationaryTimeoutMs: STATIONARY_TIMEOUT_MS, mapSeed, mapRotateMs: MAP_ROTATE_MS, buildingPersistence: 'map-rotation-only', chat: true, voiceSignaling: true, pvp: true });
 
   const pathname = decodeURIComponent((req.url || '/').split('?')[0]);
   const requested = pathname === '/' ? '/index.html' : pathname;
@@ -177,7 +197,8 @@ wss.on('connection', ws => {
     soldiers: [],
     lastMovedAt: Date.now(),
     lastStateAt: Date.now(),
-    afkKicked: false
+    afkKicked: false,
+    lastChatAt: 0
   };
   players.set(player.id, player);
   send(ws, { type: 'welcome', id: player.id, players: snapshot(), builds: [], teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
@@ -194,7 +215,48 @@ wss.on('connection', ws => {
         broadcast({ type: 'playerUpdated', player: publicPlayer(player) });
       }
       if (message.type === 'getTeams') {
-        sendTeamList(ws);
+        sendTeamList(ws, player);
+        return;
+      }
+
+      if (message.type === 'chat') {
+        const now = Date.now();
+        if (now - player.lastChatAt < 650) return;
+        player.lastChatAt = now;
+        const text = String(message.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 240);
+        if (!text) return;
+        const packet = { type: 'chat', fromId: player.id, name: player.name, text, scope: message.scope === 'team' ? 'team' : 'global', at: now };
+        if (packet.scope === 'team') {
+          if (!player.teamId) return send(ws, { type: 'chatError', message: 'Join a team to use team chat.' });
+          for (const memberId of teams.get(player.teamId)?.members || []) {
+            const member = players.get(memberId);
+            if (member) send(member.ws, packet);
+          }
+        } else broadcast(packet);
+        return;
+      }
+
+      if (message.type === 'voiceSignal') {
+        const targetId = String(message.targetId || '');
+        const target = players.get(targetId);
+        if (!target || target.id === player.id) return;
+        const dx = target.x - player.x, dy = target.y - player.y;
+        if ((dx * dx) + (dy * dy) > 700 * 700) return;
+        const signal = message.signal;
+        if (!signal || typeof signal !== 'object') return;
+        send(target.ws, { type: 'voiceSignal', fromId: player.id, fromName: player.name, signal });
+        return;
+      }
+
+      if (message.type === 'playerDamage') {
+        const target = players.get(String(message.targetId || ''));
+        const damage = Number(message.damage);
+        if (!target || !canDamagePlayer(player, target) || !Number.isFinite(damage) || damage <= 0 || damage > 200) return;
+        const dx = target.x - player.x, dy = target.y - player.y;
+        // Long-range weapons can travel up to roughly 1,680 world units before
+        // their client projectile expires, so allow a little network movement margin.
+        if ((dx * dx) + (dy * dy) > 1800 * 1800) return;
+        send(target.ws, { type: 'playerDamage', damage: Math.min(200, damage), attackerId: player.id, attackerName: player.name });
         return;
       }
 
@@ -220,26 +282,40 @@ wss.on('connection', ws => {
       }
 
       if (message.type === 'joinTeam') {
-        const requested = String(message.team || message.teamId || '').trim();
-        if (!requested) {
+        // Accept the team ID sent by the current client and the name fallback
+        // used by older Palmon clients. IDs are preferred because names can change.
+        const requestedId = String(message.teamId || message.team || message.id || '').trim();
+        const requestedName = String(message.teamName || message.name || '').trim().toLowerCase();
+        const wanted = teams.get(requestedId)
+          || [...teams.values()].find(team => team.name.toLowerCase() === (requestedName || requestedId.toLowerCase()));
+
+        if (!requestedId && !requestedName) {
           send(ws, { type: 'teamError', message: 'Choose a team to join.' });
+          sendTeamList(ws, player);
           return;
         }
-        const wanted = teams.get(requested) || [...teams.values()].find(team => team.name.toLowerCase() === requested.toLowerCase());
         if (!wanted) {
           send(ws, { type: 'teamError', message: 'That team no longer exists. Refresh the team list.' });
-          sendTeamList(ws);
+          sendTeamList(ws, player);
           return;
         }
         if (wanted.members.size >= MAX_TEAM_MEMBERS && !wanted.members.has(player.id)) {
           send(ws, { type: 'teamError', message: 'That team is full.' });
+          sendTeamList(ws, player);
           return;
         }
+
         if (player.teamId !== wanted.id) removePlayerFromTeam(player);
         wanted.members.add(player.id);
         player.teamId = wanted.id;
         player.teamName = wanted.name;
         updatePlayerTeam(player);
+        send(ws, {
+          type: 'teamJoined',
+          team: publicTeam(wanted),
+          teams: teamList(),
+          player: publicPlayer(player)
+        });
         return;
       }
 

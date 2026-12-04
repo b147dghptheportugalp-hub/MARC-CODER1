@@ -160,6 +160,17 @@ h1 {
     transform: scale(1.03);
 }
 
+.menu-btn:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+#online-status {
+    max-width: 280px;
+    margin: 8px 0;
+    color: #b8c5a5;
+}
+
 #mode-indicator {
     font-size: 0.9rem;
     color: #9aa3b2;
@@ -197,6 +208,9 @@ h1 {
     <p style="color:#9aa3b2; margin-bottom: 10px;">Choose how you want to play</p>
     <button class="menu-btn" onclick="selectMode('ai')">Play vs AI</button>
     <button class="menu-btn" onclick="selectMode('friend')">Play vs a Friend</button>
+    <button class="menu-btn" id="play-online-btn">Play Online</button>
+    <p id="online-status" class="hidden" role="status" aria-live="polite"></p>
+    <button class="menu-btn hidden" id="cancel-queue-btn">Cancel Queue</button>
   </div>
 
   <div class="game-container hidden" id="game-container">
@@ -214,6 +228,9 @@ h1 {
 const boardElement = document.getElementById('chessboard');
 const turnIndicator = document.getElementById('turn-indicator');
 const resetBtn = document.getElementById('reset-btn');
+const playOnlineBtn = document.getElementById('play-online-btn');
+const cancelQueueBtn = document.getElementById('cancel-queue-btn');
+const onlineStatus = document.getElementById('online-status');
 
 let board = [];
 let turn = 'w'; // 'w' = White, 'b' = Black
@@ -221,6 +238,10 @@ let selectedSquare = null;
 let validMoves = [];
 let gameEnded = false;
 let vsAI = false; // true = human (white) plays against the computer (black)
+let onlineMatch = false;
+let waitingForMatch = false;
+let playerColor = null;
+let onlineSocket = null;
 const AI_COLOR = 'b';
 const AI_MOVE_DELAY = 500; // ms, so the AI's move feels natural instead of instant
 
@@ -250,6 +271,8 @@ function initBoard() {
 
 function selectMode(mode) {
     vsAI = (mode === 'ai');
+    onlineMatch = false;
+    playerColor = null;
     document.getElementById('menu-screen').classList.add('hidden');
     document.getElementById('game-container').classList.remove('hidden');
     document.getElementById('mode-indicator').innerText = vsAI ? 'Mode: You (White) vs AI (Black)' : 'Mode: Two Players (pass and play)';
@@ -257,8 +280,127 @@ function selectMode(mode) {
 }
 
 function returnToMenu() {
+    if (onlineSocket && onlineSocket.readyState === WebSocket.OPEN && (waitingForMatch || onlineMatch)) {
+        onlineSocket.send(JSON.stringify({ type: 'leave' }));
+    }
+    waitingForMatch = false;
+    onlineMatch = false;
+    playerColor = null;
+    if (onlineSocket) {
+        onlineSocket.close();
+        onlineSocket = null;
+    }
+    playOnlineBtn.disabled = false;
+    cancelQueueBtn.classList.add('hidden');
     document.getElementById('game-container').classList.add('hidden');
     document.getElementById('menu-screen').classList.remove('hidden');
+}
+
+function showOnlineStatus(message) {
+    onlineStatus.innerText = message;
+    onlineStatus.classList.remove('hidden');
+}
+
+function startOnlineQueue() {
+    if (onlineSocket || waitingForMatch || onlineMatch) return;
+    if (location.protocol === 'file:') {
+        showOnlineStatus('Online chess needs to be opened from the deployed website.');
+        return;
+    }
+
+    playOnlineBtn.disabled = true;
+    showOnlineStatus('Connecting to online matchmaking...');
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(`${protocol}//${location.host}`);
+    onlineSocket = socket;
+
+    socket.addEventListener('open', () => {
+        if (onlineSocket !== socket) return;
+        waitingForMatch = true;
+        socket.send(JSON.stringify({ type: 'queue' }));
+    });
+
+    socket.addEventListener('message', event => {
+        if (onlineSocket !== socket) return;
+        let message;
+        try {
+            message = JSON.parse(event.data);
+        } catch {
+            showOnlineStatus('Received an invalid response from the matchmaking server.');
+            return;
+        }
+
+        if (message.type === 'queued') {
+            waitingForMatch = true;
+            cancelQueueBtn.classList.remove('hidden');
+            showOnlineStatus('Waiting for a player...');
+        } else if (message.type === 'matched') {
+            waitingForMatch = false;
+            onlineMatch = true;
+            playerColor = message.color;
+            cancelQueueBtn.classList.add('hidden');
+            onlineStatus.classList.add('hidden');
+            vsAI = false;
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('game-container').classList.remove('hidden');
+            document.getElementById('mode-indicator').innerText = `Mode: Online (${playerColor === 'w' ? 'White' : 'Black'})`;
+            initBoard();
+        } else if (message.type === 'move' && onlineMatch) {
+            performMove(message.from.row, message.from.col, message.to.row, message.to.col, false);
+        } else if (message.type === 'reset' && onlineMatch) {
+            initBoard();
+        } else if (message.type === 'opponentLeft') {
+            onlineMatch = false;
+            playerColor = null;
+            returnToMenu();
+            showOnlineStatus('Your opponent left the match. Click Play Online to find another player.');
+        } else if (message.type === 'error') {
+            showOnlineStatus(message.message || 'Matchmaking failed. Please try again.');
+            if (waitingForMatch) {
+                waitingForMatch = false;
+                playOnlineBtn.disabled = false;
+                cancelQueueBtn.classList.add('hidden');
+                socket.close();
+                onlineSocket = null;
+            }
+        }
+    });
+
+    socket.addEventListener('error', () => {
+        showOnlineStatus('Could not connect to online matchmaking. Please try again later.');
+    });
+
+    socket.addEventListener('close', () => {
+        if (onlineSocket !== socket) return;
+        const wasWaiting = waitingForMatch;
+        const wasPlaying = onlineMatch;
+        onlineSocket = null;
+        waitingForMatch = false;
+        onlineMatch = false;
+        playerColor = null;
+        playOnlineBtn.disabled = false;
+        cancelQueueBtn.classList.add('hidden');
+        if (wasWaiting || wasPlaying) {
+            if (wasPlaying) {
+                document.getElementById('game-container').classList.add('hidden');
+                document.getElementById('menu-screen').classList.remove('hidden');
+                showOnlineStatus('Connection to the match was lost. Click Play Online to queue again.');
+            } else {
+                showOnlineStatus('Connection to matchmaking was lost. Please try again.');
+            }
+        }
+    });
+}
+
+function cancelOnlineQueue() {
+    if (!waitingForMatch || !onlineSocket) return;
+    waitingForMatch = false;
+    onlineSocket.send(JSON.stringify({ type: 'leave' }));
+    onlineSocket.close();
+    onlineSocket = null;
+    playOnlineBtn.disabled = false;
+    cancelQueueBtn.classList.add('hidden');
+    onlineStatus.classList.add('hidden');
 }
 
 function cloneBoard(boardState) {
@@ -492,6 +634,7 @@ function updateUI() {
 function onSquareClick(e) {
     if (gameEnded) return;
     if (vsAI && turn === AI_COLOR) return; // block human input while the AI is "thinking"/moving
+    if (onlineMatch && turn !== playerColor) return;
 
     const row = parseInt(e.currentTarget.dataset.row);
     const col = parseInt(e.currentTarget.dataset.col);
@@ -512,7 +655,14 @@ function onSquareClick(e) {
     updateUI();
 }
 
-function performMove(fromRow, fromCol, toRow, toCol) {
+function performMove(fromRow, fromCol, toRow, toCol, sendToOpponent = true) {
+    if (onlineMatch && sendToOpponent && onlineSocket && onlineSocket.readyState === WebSocket.OPEN) {
+        onlineSocket.send(JSON.stringify({
+            type: 'move',
+            from: { row: fromRow, col: fromCol },
+            to: { row: toRow, col: toCol }
+        }));
+    }
     board[toRow][toCol] = board[fromRow][fromCol];
     board[fromRow][fromCol] = null;
 
@@ -581,8 +731,16 @@ function checkEndgame() {
 }
 
 if (resetBtn) {
-    resetBtn.addEventListener('click', initBoard);
+    resetBtn.addEventListener('click', () => {
+        if (onlineMatch && onlineSocket && onlineSocket.readyState === WebSocket.OPEN) {
+            onlineSocket.send(JSON.stringify({ type: 'reset' }));
+        }
+        initBoard();
+    });
 }
+
+playOnlineBtn.addEventListener('click', startOnlineQueue);
+cancelQueueBtn.addEventListener('click', cancelOnlineQueue);
 </script>
 </body>
 </html>

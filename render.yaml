@@ -1,5 +1,13 @@
 services:
   - type: web
+    name: chess-online
+    runtime: node
+    plan: free
+    rootDir: chess
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+  - type: web
     name: poxel-io
     runtime: node
     plan: free

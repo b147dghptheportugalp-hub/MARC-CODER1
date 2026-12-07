@@ -8,6 +8,14 @@ services:
     startCommand: npm start
     healthCheckPath: /health
   - type: web
+    name: flappybird-online
+    runtime: node
+    plan: free
+    rootDir: flappybird
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+  - type: web
     name: poxel-io
     runtime: node
     plan: free

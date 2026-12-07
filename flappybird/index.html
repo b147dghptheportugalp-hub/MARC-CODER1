@@ -158,6 +158,94 @@
         .score-label {
             color: #f59542;
         }
+
+        #mode-screen .menu-box, #lobby-screen .menu-box, #gameover-screen .menu-box {
+            max-height: 92%;
+            overflow-y: auto;
+        }
+
+        .menu-actions {
+            display: grid;
+            gap: 10px;
+        }
+
+        .menu-actions .btn {
+            width: 100%;
+            padding: 11px 12px;
+            font-size: 0.92rem;
+        }
+
+        .btn.secondary {
+            background: linear-gradient(#579fe5, #347dc2);
+            box-shadow: 0 6px 0 #20558a, 0 10px 15px rgba(0,0,0,0.3);
+        }
+
+        #mode-status {
+            min-height: 1.4em;
+            margin: 12px 0 0;
+            font-size: 0.75rem;
+            overflow-wrap: anywhere;
+        }
+
+        #match-hud {
+            position: absolute;
+            z-index: 6;
+            top: 12px;
+            left: 10px;
+            right: 10px;
+            display: none;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            color: white;
+            font-size: 0.72rem;
+            text-shadow: 1px 2px 3px #000;
+        }
+
+        #match-clock {
+            font-size: 1.4rem;
+            font-weight: 900;
+            text-align: center;
+        }
+
+        #match-leaderboard {
+            min-width: 120px;
+            padding: 8px;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.55);
+        }
+
+        .leader-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            margin: 3px 0;
+        }
+
+        .leader-row.me {
+            color: #ffe36b;
+        }
+
+        #lobby-countdown {
+            font-size: 2rem;
+            font-weight: 900;
+            color: #f56c42;
+        }
+
+        #result-leaderboard {
+            max-height: 180px;
+            overflow-y: auto;
+            padding: 8px;
+            border-radius: 8px;
+            background: #f0f2f6;
+            border: 2px solid #ccc;
+            margin-bottom: 14px;
+            color: #333;
+        }
+
+        @media (max-width: 420px) {
+            #match-leaderboard { min-width: 105px; font-size: 0.62rem; }
+        }
     </style>
 </head>
 <body>
@@ -167,11 +255,35 @@
 
         <canvas id="gameCanvas" width="400" height="640"></canvas>
 
+        <div id="match-hud">
+            <div id="match-leaderboard"></div>
+            <div id="match-clock">5:00</div>
+            <div id="match-player">Player</div>
+        </div>
+
         <div id="start-screen" class="screen-overlay">
             <div class="menu-box">
                 <h1>FLAPPY BIRD</h1>
-                <p>Tap, Click, or Press Space to Flap</p>
-                <button class="btn" id="start-btn">PLAY</button>
+                <p>Choose your game mode</p>
+                <div class="menu-actions">
+                    <button class="btn" id="normal-btn">NORMAL</button>
+                    <button class="btn secondary" id="bot-btn">PLAY AGAINST BOT</button>
+                    <button class="btn secondary" id="multi-btn">MULTIPLAYER (UP TO 5)</button>
+                </div>
+                <p id="mode-status"></p>
+            </div>
+        </div>
+
+        <div id="lobby-screen" class="screen-overlay hidden">
+            <div class="menu-box">
+                <h1>FLAPPY MATCH</h1>
+                <p id="lobby-status">Connecting to matchmaking...</p>
+                <div id="lobby-countdown"></div>
+                <div id="lobby-leaderboard"></div>
+                <div class="menu-actions">
+                    <button class="btn" id="lobby-start-btn" disabled>START RUN</button>
+                    <button class="btn secondary" id="lobby-cancel-btn">BACK TO MENU</button>
+                </div>
             </div>
         </div>
 
@@ -189,8 +301,12 @@
                         <span id="best-score">0</span>
                     </div>
                 </div>
+                <div id="result-leaderboard"></div>
 
-                <button class="btn" id="restart-btn">TRY AGAIN</button>
+                <div class="menu-actions">
+                    <button class="btn" id="restart-btn">TRY AGAIN</button>
+                    <button class="btn secondary" id="menu-btn">MAIN MENU</button>
+                </div>
             </div>
         </div>
     </div>
@@ -202,16 +318,36 @@
         // UI Screens
         const startScreen = document.getElementById('start-screen');
         const gameoverScreen = document.getElementById('gameover-screen');
+        const lobbyScreen = document.getElementById('lobby-screen');
+        const matchHud = document.getElementById('match-hud');
+        const matchClock = document.getElementById('match-clock');
+        const matchLeaderboard = document.getElementById('match-leaderboard');
+        const lobbyStatus = document.getElementById('lobby-status');
+        const lobbyCountdown = document.getElementById('lobby-countdown');
+        const lobbyLeaderboard = document.getElementById('lobby-leaderboard');
+        const lobbyStartBtn = document.getElementById('lobby-start-btn');
+        const modeStatus = document.getElementById('mode-status');
         const scoreHud = document.getElementById('score-hud');
         const finalScoreText = document.getElementById('final-score');
         const bestScoreText = document.getElementById('best-score');
-        const startBtn = document.getElementById('start-btn');
         const restartBtn = document.getElementById('restart-btn');
+        const gameoverTitle = gameoverScreen.querySelector('h1');
 
         // Game Variables
-        let gameState = 'START'; 
+        let gameState = 'START';
+        let mode = 'normal';
         let score = 0;
         let highscore = localStorage.getItem('flappy_highscore_hd') || 0;
+        let socket = null;
+        let playerName = '';
+        let matchActive = false;
+        let matchScore = 0;
+        let matchDeaths = 0;
+        let matchRemaining = 300;
+        let matchPlayers = [];
+        let botScore = 0;
+        let botDeaths = 0;
+        let botFrames = 0;
 
         // Physics Constants
         const GRAVITY = 0.4;
@@ -481,17 +617,56 @@
         function startGame() {
             gameState = 'PLAYING';
             score = 0;
+            matchScore = 0;
+            matchDeaths = 0;
+            botScore = 0;
+            botDeaths = 0;
+            botFrames = 0;
             pipes = [];
             bird.y = 250;
             bird.velocity = 0;
             frameCount = 0;
             scoreHud.innerText = '0';
-            
+            scoreHud.style.top = mode === 'normal' ? '25px' : '58px';
             startScreen.classList.add('hidden');
             gameoverScreen.classList.add('hidden');
+            lobbyScreen.classList.add('hidden');
+            if (mode === 'multi') {
+                matchActive = true;
+                matchHud.style.display = 'flex';
+                updateMatchHud();
+                sendMatchStats();
+            } else if (mode === 'bot') {
+                matchActive = false;
+                matchHud.style.display = 'flex';
+                matchClock.innerText = 'BOT';
+                renderLeaderboard(matchLeaderboard, [
+                    { name: 'You', score: 0, deaths: 0, me: true },
+                    { name: 'Sky Hopper', score: 0, deaths: 0 }
+                ]);
+            } else {
+                matchActive = false;
+                matchHud.style.display = 'none';
+            }
         }
 
         function gameOver() {
+            if (mode === 'multi' && matchActive) {
+                gameState = 'RESPAWN';
+                matchDeaths++;
+                sendMatchStats();
+                window.setTimeout(() => {
+                    if (!matchActive || gameState !== 'RESPAWN') return;
+                    pipes = [];
+                    frameCount = 0;
+                    bird.y = 250;
+                    bird.velocity = 0;
+                    gameState = 'PLAYING';
+                    scoreHud.innerText = matchScore;
+                }, 1200);
+                return;
+            }
+
             gameState = 'GAMEOVER';
             if (score > highscore) {
                 highscore = score;
@@ -499,7 +674,184 @@
             }
             finalScoreText.innerText = score;
             bestScoreText.innerText = highscore;
+            gameoverTitle.innerText = mode === 'bot' && score < botScore ? 'BOT WINS!' :
+                mode === 'bot' ? 'YOU WIN!' : 'GAME OVER';
             gameoverScreen.classList.remove('hidden');
+        }
+
+        function sendSocket(message) {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify(message));
+            }
+        }
+
+        function leaveMatch() {
+            matchActive = false;
+            if (socket) {
+                if (socket.readyState === WebSocket.OPEN) sendSocket({ type: 'leave' });
+                socket.close();
+                socket = null;
+            }
+            matchHud.style.display = 'none';
+        }
+
+        function showMenu(message) {
+            leaveMatch();
+            gameState = 'START';
+            startScreen.classList.remove('hidden');
+            lobbyScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            scoreHud.style.top = '25px';
+            gameoverTitle.innerText = 'GAME OVER';
+            gameoverScreen.querySelector('.score-label').innerText = 'SCORE';
+            gameoverScreen.querySelectorAll('.score-label')[1].innerText = 'BEST';
+            restartBtn.innerText = 'TRY AGAIN';
+            restartBtn.onclick = null;
+            document.getElementById('result-leaderboard').innerHTML = '';
+            modeStatus.innerText = message || '';
+        }
+
+        function formatTime(seconds) {
+            const safeSeconds = Math.max(0, Math.ceil(seconds));
+            return Math.floor(safeSeconds / 60) + ':' + String(safeSeconds % 60).padStart(2, '0');
+        }
+
+        function renderLeaderboard(element, players) {
+            element.innerHTML = players.map((player, index) =>
+                '<div class="leader-row' + (player.me ? ' me' : '') + '">' +
+                '<span>' + (index + 1) + '. ' + escapeText(player.name) + '</span>' +
+                '<span>' + player.score + ' | ' + player.deaths + ' ☠</span>' +
+                '</div>'
+            ).join('');
+        }
+
+        function escapeText(text) {
+            const node = document.createElement('span');
+            node.textContent = text || 'Player';
+            return node.innerHTML;
+        }
+
+        function updateMatchHud() {
+            matchClock.innerText = formatTime(matchRemaining);
+            renderLeaderboard(matchLeaderboard, matchPlayers);
+            renderLeaderboard(lobbyLeaderboard, matchPlayers);
+            document.getElementById('match-player').innerText = playerName || 'Player';
+        }
+
+        function sendMatchStats() {
+            if (mode === 'multi' && matchActive) {
+                sendSocket({ type: 'stats', score: matchScore, deaths: matchDeaths });
+            }
+        }
+
+        function startMultiplayer() {
+            mode = 'multi';
+            gameState = 'START';
+            matchActive = false;
+            matchScore = 0;
+            matchDeaths = 0;
+            playerName = '';
+            matchPlayers = [];
+            startScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            lobbyScreen.classList.remove('hidden');
+            lobbyStatus.innerText = 'Connecting to the match server...';
+            lobbyCountdown.innerText = '';
+            lobbyStartBtn.disabled = true;
+
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const connection = new WebSocket(protocol + '//' + window.location.host);
+            socket = connection;
+            connection.addEventListener('open', () => {
+                if (socket === connection) sendSocket({ type: 'queue' });
+            });
+            connection.addEventListener('message', event => {
+                if (socket !== connection) return;
+                let message;
+                try {
+                    message = JSON.parse(event.data);
+                } catch {
+                    lobbyStatus.innerText = 'The server sent an invalid response.';
+                    return;
+                }
+
+                if (message.type === 'queued') {
+                    lobbyStatus.innerText = message.message || 'Waiting for another player...';
+                    lobbyCountdown.innerText = formatTime(message.countdown || 30);
+                } else if (message.type === 'queueUpdate') {
+                    lobbyCountdown.innerText = formatTime(message.countdown);
+                } else if (message.type === 'matchFound') {
+                    playerName = message.name;
+                    matchPlayers = message.players || [];
+                    lobbyStartBtn.disabled = false;
+                    lobbyStatus.innerText = message.message || 'Match ready. You can start now or wait for the lobby.';
+                    lobbyCountdown.innerText = message.countdown > 0 ? formatTime(message.countdown) : 'READY';
+                    updateMatchHud();
+                } else if (message.type === 'lobbyUpdate') {
+                    matchPlayers = message.players || matchPlayers;
+                    lobbyCountdown.innerText = formatTime(message.countdown);
+                    lobbyStatus.innerText = 'Waiting for more players. The match starts when the lobby timer ends.';
+                    updateMatchHud();
+                } else if (message.type === 'matchStart') {
+                    matchPlayers = message.players || [];
+                    matchRemaining = message.duration || 300;
+                    playerName = message.name || playerName;
+                    startGame();
+                } else if (message.type === 'matchState') {
+                    matchPlayers = (message.players || matchPlayers).map(player => ({
+                        ...player,
+                        me: player.name === playerName
+                    }));
+                    matchRemaining = message.remaining;
+                    updateMatchHud();
+                } else if (message.type === 'matchEnd') {
+                    matchActive = false;
+                    matchPlayers = (message.players || matchPlayers).map(player => ({
+                        ...player,
+                        me: player.name === playerName
+                    }));
+                    matchHud.style.display = 'none';
+                    const winner = matchPlayers[0];
+                    gameState = 'GAMEOVER';
+                    finalScoreText.innerText = matchScore;
+                    bestScoreText.innerText = matchDeaths;
+                    gameoverTitle.innerText = winner ? winner.name + ' WINS!' : 'MATCH OVER';
+                    gameoverScreen.querySelector('.score-label').innerText = 'YOUR SCORE';
+                    gameoverScreen.querySelectorAll('.score-label')[1].innerText = 'YOUR DEATHS';
+                    renderLeaderboard(document.getElementById('result-leaderboard'), matchPlayers);
+                    gameoverScreen.classList.remove('hidden');
+                    restartBtn.innerText = 'MAIN MENU';
+                    restartBtn.onclick = () => showMenu();
+                    window.setTimeout(() => {
+                        if (mode === 'multi' && gameState === 'GAMEOVER') showMenu();
+                    }, 8000);
+                } else if (message.type === 'error') {
+                    lobbyStatus.innerText = message.message || 'Could not join the match.';
+                    lobbyStartBtn.disabled = true;
+                }
+            });
+            connection.addEventListener('error', () => {
+                if (socket === connection) {
+                    lobbyStatus.innerText = 'Could not connect. Make sure the game server is running.';
+                }
+            });
+            connection.addEventListener('close', () => {
+                if (socket === connection) {
+                    socket = null;
+                    if (mode === 'multi' && !matchActive && !lobbyScreen.classList.contains('hidden')) {
+                        lobbyStatus.innerText = 'Connection closed. Return to the menu and try again.';
+                        lobbyStartBtn.disabled = true;
+                    } else if (mode === 'multi' && matchActive) {
+                        showMenu('Connection to the match server was lost.');
+                    }
+                }
+            });
+        }
+
+        function requestMatchStart() {
+            sendSocket({ type: 'start' });
+            lobbyStatus.innerText = 'Starting match...';
+            lobbyStartBtn.disabled = true;
         }
 
         // Action Loop
@@ -508,21 +860,13 @@
             
             if (gameState === 'PLAYING') {
                 bird.flap();
-            } else if (gameState === 'START') {
-                startGame();
-            } else if (gameState === 'GAMEOVER') {
-                // Reset slightly delayed to prevent accidental instant restarts
-                if (e && e.target !== restartBtn) {
-                    // Do nothing on accidental taps right after dying
-                }
             }
         }
 
         // Event Listeners (Universal Inputs)
         window.addEventListener('keydown', (e) => {
             if (e.code === 'Space' || e.code === 'ArrowUp') {
-                if (gameState === 'GAMEOVER') startGame();
-                else handleAction(e);
+                handleAction(e);
             }
         });
 
@@ -534,14 +878,33 @@
             handleAction(e);
         }, { passive: false });
 
-        startBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
+        document.getElementById('normal-btn').addEventListener('click', () => {
+            mode = 'normal';
             startGame();
         });
 
+        document.getElementById('bot-btn').addEventListener('click', () => {
+            mode = 'bot';
+            startGame();
+        });
+
+        document.getElementById('multi-btn').addEventListener('click', startMultiplayer);
+        lobbyStartBtn.addEventListener('click', requestMatchStart);
+        document.getElementById('lobby-cancel-btn').addEventListener('click', () => showMenu());
+        document.getElementById('menu-btn').addEventListener('click', () => showMenu());
+
         restartBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            startGame();
+            if (mode === 'multi') {
+                showMenu();
+            } else {
+                gameoverTitle.innerText = 'GAME OVER';
+                gameoverScreen.querySelector('.score-label').innerText = 'SCORE';
+                gameoverScreen.querySelectorAll('.score-label')[1].innerText = 'BEST';
+                restartBtn.innerText = 'TRY AGAIN';
+                restartBtn.onclick = null;
+                startGame();
+            }
         });
 
         // Main Engine Loop
@@ -564,12 +927,19 @@
                     // Check Collision
                     if (pipes[i].checkCollision(bird)) {
                         gameOver();
+                        if (gameState !== 'PLAYING') break;
                     }
 
                     // Score Increment
                     if (!pipes[i].passed && pipes[i].x + pipes[i].width < bird.x) {
                         score++;
-                        scoreHud.innerText = score;
+                        if (mode === 'multi' && matchActive) {
+                            matchScore++;
+                            scoreHud.innerText = matchScore;
+                            sendMatchStats();
+                        } else {
+                            scoreHud.innerText = score;
+                        }
                         pipes[i].passed = true;
                     }
 
@@ -580,6 +950,18 @@
                 }
 
                 bird.update();
+                if (gameState === 'PLAYING' && mode === 'bot') {
+                    botFrames++;
+                    if (botFrames % 150 === 0) botScore++;
+                    if (botFrames >= 1200) {
+                        botDeaths++;
+                        botFrames = 0;
+                    }
+                    renderLeaderboard(matchLeaderboard, [
+                        { name: 'You', score: score, deaths: 0, me: true },
+                        { name: 'Sky Hopper', score: botScore, deaths: botDeaths }
+                    ]);
+                }
             } else if (gameState === 'START') {
                 frameCount++;
                 // Bobbing effect in start screen

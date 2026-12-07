@@ -160,6 +160,7 @@ function startMatch(room) {
       type: 'matchStart',
       name: player.name,
       duration: MATCH_SECONDS,
+      mapSeed: room.mapSeed,
       players: roomPlayers(room).map(entry => ({
         ...entry,
         me: entry.name === player.name
@@ -208,6 +209,7 @@ function createRoom(roomPlayersInput, soloQueueTimeout) {
     players: [],
     humans: [],
     palette: shuffledBirdColors(),
+    mapSeed: Math.floor(Math.random() * 0x7fffffff) + 1,
     started: false,
     remaining: MATCH_SECONDS,
     lobbyTimer: null,

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>🪖 ARMY.IO 2.0 - The Commander Update 🪖</title>
+  <title>🪖 ARMY.IO 7.8 - The anti cheat update 🪖</title>
 <style>/* MOBILE CONTROLS STYLES */
 #mobile-controls {
   position: absolute;
@@ -698,6 +698,7 @@ const camera = {x:0,y:0};
 let screenshake = 0;
 
 /* 12 Upgrades */
+const MAX_HQ_UPGRADE_LEVEL = 5;
 const upgrades = {
   health:    { lvl: 0, max: 5, name: "+30 Max Health",      cost: (l) => ({ wood: 15*(l+1), stone: 15*(l+1) }) },
   speed:     { lvl: 0, max: 5, name: "+10% Move Speed",     cost: (l) => ({ wood: 20*(l+1), stone: 10*(l+1) }) },
@@ -818,6 +819,7 @@ let supplyCrates = [];
 const palmonNetwork = {
   ws: null, id: null, connected: false, teamId: null, teamName: null,
   remotePlayers: new Map(), remoteBuilds: new Map(), serverBuilds: new Map(), knownPlayers: new Map(), serverTeams: [],
+  enemyAuthorityId: null, lastEnemyPublishAt: 0,
   stateTimer: null, reconnectTimer: null, reconnectAttempts: 0, ownerKey: null, afkKicked: false
 };
 
@@ -957,7 +959,7 @@ function loadUpgradeProgress(){
     for(const k in upgrades){
       const value = Number(data.upgrades[k]);
       upgrades[k].lvl = Number.isFinite(value)
-        ? clamp(Math.floor(value), 0, upgrades[k].max)
+        ? clamp(Math.floor(value), 0, MAX_HQ_UPGRADE_LEVEL)
         : 0;
     }
     return true;
@@ -1062,7 +1064,8 @@ function initWorld(){
 function makeSoldier(type, x, y, state, ownerId=null){
   return {
     id: idCounter++, type, x, y, hp: type.hp, maxHp: type.hp,
-    state, ownerId, angle: 0, attackCd: rand(0,300), wanderTx: x, wanderTy: y,
+    state, ownerId, networkEnemy: !(state==='tamed' && (ownerId==='player' || ownerId==null)),
+    angle: 0, attackCd: rand(0,300), wanderTx: x, wanderTy: y,
     wanderCd: rand(0,2000), formAngle: rand(0, Math.PI*2)
   };
 }
@@ -1108,7 +1111,7 @@ function spawnBot(){
   const weapon = eligibleGuns[randInt(0, eligibleGuns.length-1)];
   
   bots.push({
-    id: idCounter++, x, y, hp: 250, maxHp: 250, speed: 210,
+    id: idCounter++, networkEnemy: true, x, y, hp: 250, maxHp: 250, speed: 210,
     radius: 20, angle: 0, weapon, attackCd: 0,
     wanderTx: x, wanderTy: y, wanderCd: 0
   });
@@ -1187,6 +1190,29 @@ function isEnemyNetworkPlayer(remote){
   // Players with no team can fight anyone; only members of the same team are allies.
   return !(ownTeam && theirTeam && ownTeam === theirTeam);
 }
+function sendUpgradeLevels(){
+  const levels = {};
+  for(const key in upgrades) levels[key] = Math.max(0, Math.min(MAX_HQ_UPGRADE_LEVEL, Math.floor(Number(upgrades[key].lvl) || 0)));
+  sendPalmonMessage({type:'upgradeSync', upgrades:levels});
+}
+
+function applyServerUpgradeLevels(serverLevels){
+  if(!serverLevels || typeof serverLevels!=='object') return;
+  let changed = false;
+  for(const key in upgrades){
+    const raw = Number(serverLevels[key]);
+    const safe = Number.isFinite(raw) ? clamp(Math.floor(raw), 0, MAX_HQ_UPGRADE_LEVEL) : 0;
+    if(upgrades[key].lvl !== safe){ upgrades[key].lvl = safe; changed = true; }
+    upgrades[key].max = MAX_HQ_UPGRADE_LEVEL;
+  }
+  if(changed){
+    applyPersistentUpgradeStats();
+    saveUpgradeProgress();
+    renderUpgradeList();
+    syncHUD();
+  }
+}
+
 function sendPalmonMessage(message){
   try {
     if(palmonNetwork.ws && palmonNetwork.ws.readyState===WebSocket.OPEN){
@@ -1197,6 +1223,68 @@ function sendPalmonMessage(message){
     console.warn('Palmon network send failed:', err);
   }
   return false;
+}
+
+function isEnemyAuthority(){
+  if(!palmonNetwork.connected || palmonNetwork.id==null || palmonNetwork.enemyAuthorityId==null) return true;
+  return String(palmonNetwork.id)===String(palmonNetwork.enemyAuthorityId);
+}
+
+function setEnemyAuthority(authorityId){
+  palmonNetwork.enemyAuthorityId = authorityId == null ? null : String(authorityId);
+  if(isEnemyAuthority()){
+    const ids = [...soldiers, ...bots].filter(entity=>entity && entity.networkEnemy).map(entity=>Number(entity.id)).filter(Number.isFinite);
+    if(ids.length) idCounter = Math.max(idCounter, Math.max(...ids)+1);
+  }
+}
+
+function buildSharedEnemyState(){
+  return {
+    mapSeed,
+    soldiers: soldiers.filter(s=>s.networkEnemy && s.state!=='dead' && !(s.state==='tamed' && (s.ownerId==='player' || s.ownerId==null || /^p\d+$/.test(String(s.ownerId))))).map(s=>({
+      id:s.id, type:s.type?.name || 'Recruit', x:s.x, y:s.y, hp:s.hp, maxHp:s.maxHp,
+      state:s.state, ownerId:s.ownerId==null?null:String(s.ownerId), angle:s.angle||0
+    })),
+    bots: bots.filter(b=>b.networkEnemy && b.hp>0).map(b=>({
+      id:b.id, x:b.x, y:b.y, hp:b.hp, maxHp:b.maxHp, angle:b.angle||0,
+      radius:b.radius||20, weaponName:b.weapon?.name || 'Rifle'
+    }))
+  };
+}
+
+function applySharedEnemyState(state){
+  if(!state || state.ready!==true || Number(state.mapSeed)!==Number(mapSeed)) return;
+  const ownSoldiers = soldiers.filter(s=>s.state==='tamed' && (s.ownerId==='player' || s.ownerId==null));
+  const oldSoldiers = new Map(soldiers.filter(s=>s.networkEnemy).map(s=>[String(s.id),s]));
+  const sharedSoldiers = (Array.isArray(state.soldiers)?state.soldiers:[]).map(raw=>{
+    const type = SOLDIER_TYPES.find(t=>t.name===raw.type) || RECRUIT;
+    const existing = oldSoldiers.get(String(raw.id));
+    return {
+      ...(existing||{}), id:raw.id, type, x:Number(raw.x)||0, y:Number(raw.y)||0,
+      hp:Number(raw.hp)||0, maxHp:Number(raw.maxHp)||type.hp,
+      state:['wild','hostile','tamed'].includes(raw.state)?raw.state:'wild',
+      ownerId:raw.ownerId==null?null:String(raw.ownerId), angle:Number(raw.angle)||0,
+      networkEnemy:true, attackCd:existing?.attackCd||0,
+      wanderTx:existing?.wanderTx??(Number(raw.x)||0), wanderTy:existing?.wanderTy??(Number(raw.y)||0),
+      wanderCd:existing?.wanderCd||0, formAngle:existing?.formAngle||0
+    };
+  });
+  const oldBots = new Map(bots.filter(b=>b.networkEnemy).map(b=>[String(b.id),b]));
+  const sharedBots = (Array.isArray(state.bots)?state.bots:[]).map(raw=>{
+    const existing=oldBots.get(String(raw.id));
+    return {
+      ...(existing||{}), id:raw.id, x:Number(raw.x)||0, y:Number(raw.y)||0,
+      hp:Number(raw.hp)||0, maxHp:Number(raw.maxHp)||250, angle:Number(raw.angle)||0,
+      radius:Number(raw.radius)||20, weapon:GUNS.find(g=>g.name===raw.weaponName)||GUNS[0],
+      speed:existing?.speed||210, networkEnemy:true, attackCd:existing?.attackCd||0,
+      wanderTx:existing?.wanderTx??(Number(raw.x)||0), wanderTy:existing?.wanderTy??(Number(raw.y)||0),
+      wanderCd:existing?.wanderCd||0
+    };
+  });
+  soldiers=[...ownSoldiers,...sharedSoldiers];
+  bots=sharedBots;
+  const numericIds=[...sharedSoldiers,...sharedBots].map(e=>Number(e.id)).filter(Number.isFinite);
+  if(isEnemyAuthority() && numericIds.length) idCounter=Math.max(idCounter,Math.max(...numericIds)+1);
 }
 
 function getPalmonOwnerKey(){
@@ -1305,6 +1393,10 @@ function damageCombatTarget(target, dmg, side='ally', shooter=null){
 
 function damageSoldier(s, dmg, creditPlayer){
   if(!s || s.state==='dead' || !Number.isFinite(dmg) || dmg<=0) return;
+  if(s.networkEnemy && !isEnemyAuthority()){
+    sendPalmonMessage({type:'enemyDamage',enemyId:s.id,damage:Math.min(300,dmg),state:s.state});
+    return;
+  }
   s.hp = (Number(s.hp)||0) - dmg;
   const soldierColor = s.type?.color || s.color || '#ff8a8a';
   spawnParticles(s.x, s.y, 4, soldierColor, 90, 300, 3);
@@ -1326,16 +1418,22 @@ function damageSoldier(s, dmg, creditPlayer){
   }
 }
 
-function damageBot(b, dmg){
-  if(b.hp <= 0) return;
+function damageBot(b, dmg, creditPlayer=true){
+  if(!b || b.hp <= 0) return;
+  if(b.networkEnemy && !isEnemyAuthority()){
+    sendPalmonMessage({type:'enemyDamage',enemyId:b.id,damage:Math.min(300,dmg),targetType:'bot'});
+    return;
+  }
   b.hp -= dmg;
   spawnParticles(b.x, b.y, 6, '#cc0000', 120, 300, 4);
   spawnFloater(b.x, b.y-35, '-'+Math.round(dmg), '#cc0000');
   if(b.hp <= 0){
     spawnParticles(b.x, b.y, 30, '#cc0000', 200, 600, 5, true);
     spawnFloater(b.x, b.y-60, 'COMMANDER DEFEATED!', '#f59e0b');
-    player.kills += 3;
-    dropPotion(b.x, b.y, true); // Drops Legendary Potion
+    if(creditPlayer){
+      player.kills += 3;
+      dropPotion(b.x, b.y, true); // Drops Legendary Potion
+    }
     // Release their army back into the wild
     armyList(b.id).forEach(s => { 
       s.state = 'wild'; 
@@ -1701,7 +1799,7 @@ function renderUpgradeList(){
   container.innerHTML = '';
   for(const k in upgrades){
     const u = upgrades[k];
-    const isMax = u.lvl >= u.max;
+    const isMax = u.lvl >= MAX_HQ_UPGRADE_LEVEL;
     const cost = isMax ? {} : u.cost(u.lvl);
     let costText = isMax ? 'MAXED' : '';
     let canAfford = !isMax;
@@ -1714,14 +1812,14 @@ function renderUpgradeList(){
     }
     container.innerHTML += `
       <div class="grid-card">
-        <div><b style="color:var(--amber)">${u.name}</b> (Lvl ${u.lvl}/${u.max})<br><span style="color:var(--ink-dim);font-size:11px;">${costText}</span></div>
+        <div><b style="color:var(--amber)">${u.name}</b> (Lvl ${u.lvl}/${MAX_HQ_UPGRADE_LEVEL})<br><span style="color:var(--ink-dim);font-size:11px;">${costText}</span></div>
         <button class="btn-action" ${canAfford?'':'disabled'} onclick="buyUpgrade('${k}')">UPGRADE</button>
       </div>`;
   }
 }
 window.buyUpgrade = function(key){
   const u = upgrades[key];
-  if(!u || u.lvl >= u.max) return;
+  if(!u || u.lvl >= MAX_HQ_UPGRADE_LEVEL) return;
   const cost = u.cost(u.lvl);
   if(cost.wood && player.wood < cost.wood) return;
   if(cost.stone && player.stone < cost.stone) return;
@@ -1733,6 +1831,7 @@ window.buyUpgrade = function(key){
   if(key==='health'){ player.maxHp = 130 + u.lvl * 30; player.hp = Math.min(player.maxHp, player.hp + 30); }
   else if(key==='speed'){ player.speed = 245 * (1 + u.lvl * 0.10); }
   saveUpgradeProgress();
+  sendUpgradeLevels();
   renderUpgradeList(); syncHUD();
 };
 
@@ -2064,8 +2163,12 @@ function attemptTame(){
     if(d < tRange && d<bestD){ target=s; bestD=d; }
   }
   if(!target){ showPrompt('No wild soldier in range.', 900); return; }
-  
+
   const tameChance = Math.min(95, target.type.tame + getTameOddsBonus());
+  if(target.networkEnemy && !isEnemyAuthority()){
+    if(sendPalmonMessage({type:'enemyTame',enemyId:target.id,tameChance})) showPrompt('TRYING TO TAME...',900);
+    return;
+  }
   if(Math.random()*100 < tameChance){
     target.state = 'tamed'; target.ownerId = 'player';
     spawnParticles(target.x, target.y, 20, '#5fbf6c', 150, 500, 4, true);
@@ -2100,6 +2203,7 @@ function resolveCollisions(ent){
 }
 
 function updateBots(dt){
+  if(!isEnemyAuthority()) return;
   for(const b of bots){
     if(b.hp <= 0) continue;
     
@@ -2287,6 +2391,8 @@ function updateSoldiers(dt){
 
   for(const s of soldiers){
     if(s.state==='dead') continue;
+    if(!isEnemyAuthority() && s.networkEnemy && !(s.state==='tamed' && (s.ownerId==='player' || s.ownerId==null))) continue;
+    if(isEnemyAuthority() && s.state==='tamed' && /^p\d+$/.test(String(s.ownerId||''))) continue;
     const t = s.type;
 
     if(s.state==='wild'){
@@ -2575,6 +2681,21 @@ function updateProjectiles(dt){
 }
 
 function respawnMapEntities(){
+  // Map rotations rebuild the environment, not the player's recruited army.
+  // Keep every living soldier owned by this player, including their type,
+  // health, position and soldier ID. Only create the starter recruit when the
+  // player genuinely has no surviving tamed soldiers.
+  const retainedTamedSoldiers = soldiers.filter(s =>
+    s && s.state === 'tamed' && s.hp > 0 &&
+    (s.ownerId === 'player' || s.ownerId == null)
+  );
+  for(const soldier of retainedTamedSoldiers){
+    soldier.ownerId = 'player';
+    soldier.networkEnemy = false;
+    soldier.x = clamp(Number(soldier.x) || player.x - 60, 20, WORLD_W - 20);
+    soldier.y = clamp(Number(soldier.y) || player.y - 40, 20, WORLD_H - 20);
+  }
+
   resources = [];
   walls = [];
   projectiles = [];
@@ -2584,14 +2705,19 @@ function respawnMapEntities(){
   particles = [];
   supplyCrates = [];
   bots = [];
-  soldiers = [makeSoldier(RECRUIT, player.x-60, player.y-40, 'tamed', 'player')];
+  soldiers = retainedTamedSoldiers;
+  if(soldiers.length === 0){
+    soldiers.push(makeSoldier(RECRUIT, player.x-60, player.y-40, 'tamed', 'player'));
+  }
   farmTargets = new Map();
+  armyHoldPositions = new Map();
   mapRngState = (mapSeed|0) || 1;
   for(let i=0;i<MAX_TREES;i++) spawnResource('tree', true);
   for(let i=0;i<MAX_ROCKS;i++) spawnResource('rock', true);
   for(let i=0;i<15;i++) spawnSoldier(true);
   spawnSupplyCrate();
   syncServerBuildViews();
+  return retainedTamedSoldiers.length;
 }
 
 function applyMapSeed(seed, announce=true){
@@ -2601,9 +2727,9 @@ function applyMapSeed(seed, announce=true){
   mapChangeTimer = MAP_REGEN_INTERVAL;
   mapChangePulse = 1.0;
   mapRequestPending = false;
-  if(started) respawnMapEntities();
-  else syncServerBuildViews();
-  if(announce) showPrompt('NEW MAP DEPLOYED', 1400);
+  const retainedCount = started ? respawnMapEntities() : 0;
+  if(!started) syncServerBuildViews();
+  if(announce) showPrompt('NEW MAP DEPLOYED · ' + (retainedCount || 0) + ' SOLDIERS KEPT', 1700);
 }
 
 function updateGameLogic(dt){
@@ -2637,11 +2763,11 @@ function updateGameLogic(dt){
     if(!(palmonNetwork.ws && palmonNetwork.ws.readyState === WebSocket.OPEN)) applyMapSeed(Date.now(), true);
   }
 
-  soldierSpawnT-=dt*1000; if(soldierSpawnT<=0){ spawnSoldier(); soldierSpawnT=rand(2000,4000); }
+  if(isEnemyAuthority()){ soldierSpawnT-=dt*1000; if(soldierSpawnT<=0){ spawnSoldier(); soldierSpawnT=rand(2000,4000); } }
   treeSpawnT-=dt*1000; if(treeSpawnT<=0){ spawnResource('tree'); treeSpawnT=rand(3000,5000); }
   rockSpawnT-=dt*1000; if(rockSpawnT<=0){ spawnResource('rock'); rockSpawnT=rand(4000,6000); }
   crateSpawnT-=dt*1000; if(crateSpawnT<=0){ spawnSupplyCrate(); crateSpawnT=rand(40000,60000); }
-  botSpawnT-=dt*1000; if(botSpawnT<=0){ spawnBot(); botSpawnT=rand(15000,30000); }
+  if(isEnemyAuthority()){ botSpawnT-=dt*1000; if(botSpawnT<=0){ spawnBot(); botSpawnT=rand(15000,30000); } }
 }
 
 function updateSupplyCrates(dt){
@@ -3245,9 +3371,13 @@ function connectPalmonNetwork(){
     palmonNetwork.stateTimer = setInterval(() => {
       if(palmonNetwork.ws===socket && socket.readyState===WebSocket.OPEN && started){
         sendPalmonMessage({
-          type:'state', x:player.x, y:player.y, angle:player.angle,
+          type:'state', x:player.x, y:player.y, angle:player.angle, dashActive:player.dashTimer>0,
           soldiers:armyList().filter(s=>s.state!=='dead').map(s=>({id:s.id,type:s.type.name,x:s.x,y:s.y,angle:s.angle,hp:s.hp,maxHp:s.maxHp}))
         });
+        if(isEnemyAuthority() && Date.now()-palmonNetwork.lastEnemyPublishAt>=110){
+          palmonNetwork.lastEnemyPublishAt=Date.now();
+          sendPalmonMessage({type:'enemyState',state:buildSharedEnemyState()});
+        }
       }
     }, 50);
   });
@@ -3259,6 +3389,8 @@ function connectPalmonNetwork(){
     if(!message || typeof message!=='object') return;
     if(message.type === 'welcome'){
       palmonNetwork.id = message.id;
+      setEnemyAuthority(message.enemyAuthorityId);
+      sendUpgradeLevels();
       const ownPlayer = (message.players || []).find(item => item.id === palmonNetwork.id);
       palmonNetwork.teamId = ownPlayer?.teamId || null;
       palmonNetwork.teamName = ownPlayer?.teamName || null;
@@ -3266,8 +3398,10 @@ function connectPalmonNetwork(){
       renderPalmonLeaderboard(message.players || [], message.teams, true);
       replaceServerBuildSnapshot(message.builds || []);
       if(message.mapSeed && Number(message.mapSeed)!==mapSeed) applyMapSeed(message.mapSeed,false);
+      if(!isEnemyAuthority()) applySharedEnemyState(message.enemyState);
     }
     if(message.type === 'snapshot'){
+      setEnemyAuthority(message.enemyAuthorityId);
       const ownPlayer = (message.players || []).find(item => item.id === palmonNetwork.id);
       if(ownPlayer){ palmonNetwork.teamId=ownPlayer.teamId||null; palmonNetwork.teamName=ownPlayer.teamName||null; renderTeamStatus(); }
       renderPalmonLeaderboard(message.players || [], message.teams, true);
@@ -3275,6 +3409,73 @@ function connectPalmonNetwork(){
       for(const remote of message.players || []) if(remote.id!==palmonNetwork.id) palmonNetwork.remotePlayers.set(remote.id,remote);
       replaceServerBuildSnapshot(message.builds || []);
       if(message.mapSeed && Number(message.mapSeed)!==mapSeed) applyMapSeed(message.mapSeed,false);
+      if(!isEnemyAuthority()) applySharedEnemyState(message.enemyState);
+    }
+    if(message.type === 'upgradeLevels'){
+      applyServerUpgradeLevels(message.upgrades);
+    }
+    if(message.type === 'positionCorrection'){
+      const correctedX = Number(message.x), correctedY = Number(message.y);
+      if(Number.isFinite(correctedX) && Number.isFinite(correctedY)){
+        player.x = clamp(correctedX, player.radius, WORLD_W-player.radius);
+        player.y = clamp(correctedY, player.radius, WORLD_H-player.radius);
+        player.dashTimer = 0;
+        showPrompt('MOVEMENT SPEED LIMITED BY SERVER', 1100);
+      }
+    }
+    if(message.type === 'antiCheatKick'){
+      palmonNetwork.afkKicked = true;
+      showPrompt(message.message || 'Disconnected: impossible movement detected.', 3000);
+    }
+    if(message.type === 'enemyAuthority'){
+      setEnemyAuthority(message.authorityId);
+      applySharedEnemyState(message.enemyState);
+    }
+    if(message.type === 'enemyState'){
+      if(!isEnemyAuthority()) applySharedEnemyState(message.enemyState);
+    }
+    if(message.type === 'applyEnemyTame' && isEnemyAuthority()){
+      const target=soldiers.find(entity=>String(entity.id)===String(message.enemyId) && entity.networkEnemy && entity.state==='wild');
+      if(target){
+        const success=Math.random()*100 < Math.max(1,Math.min(95,Number(message.tameChance)||1));
+        // The requesting player's state packet will carry the recruited unit.
+        // Remove the NPC copy here so it is not drawn twice on the authority client.
+        target.state=success?'dead':'hostile';
+        target.ownerId=success?String(message.tamerId):null;
+        sendPalmonMessage({type:'enemyTameResult',tamerId:message.tamerId,enemyId:target.id,success,x:target.x,y:target.y});
+      }
+    }
+    if(message.type === 'enemyTameResult'){
+      const target=soldiers.find(entity=>String(entity.id)===String(message.enemyId));
+      if(target){
+        target.state=message.success?'tamed':'hostile';
+        target.ownerId=message.success?'player':null;
+        target.networkEnemy=true;
+        spawnParticles(target.x,target.y,message.success?20:14,message.success?'#5fbf6c':'#ff5555',message.success?150:130,400,4,message.success);
+        spawnFloater(target.x,target.y-50,message.success?'TAMED!':'FAILED!',message.success?'#5fbf6c':'#ff5555');
+        syncHUD();
+      }
+    }
+    if(message.type === 'applyEnemyDamage' && isEnemyAuthority()){
+      const enemyId=String(message.enemyId);
+      const soldier=soldiers.find(entity=>String(entity.id)===enemyId && entity.networkEnemy);
+      const bot=bots.find(entity=>String(entity.id)===enemyId && entity.networkEnemy);
+      if(soldier){
+        if(['wild','hostile','tamed'].includes(message.state)) soldier.state=message.state;
+        const wasAlive=soldier.state!=='dead' && soldier.hp>0;
+        damageSoldier(soldier,Number(message.damage)||0,false);
+        if(wasAlive && soldier.hp<=0) sendPalmonMessage({type:'enemyKilled',attackerId:message.attackerId,enemyKind:'soldier',x:soldier.x,y:soldier.y});
+      } else if(bot){
+        const wasAlive=bot.hp>0;
+        damageBot(bot,Number(message.damage)||0,false);
+        if(wasAlive && bot.hp<=0) sendPalmonMessage({type:'enemyKilled',attackerId:message.attackerId,enemyKind:'bot',x:bot.x,y:bot.y});
+      }
+    }
+    if(message.type === 'enemyReward'){
+      player.kills += message.enemyKind==='bot' ? 3 : 1;
+      if(message.enemyKind==='bot') dropPotion(Number(message.x)||player.x,Number(message.y)||player.y,true);
+      else dropPotion(Number(message.x)||player.x,Number(message.y)||player.y);
+      syncHUD();
     }
     if(message.type === 'playerJoined' || message.type === 'playerUpdated'){
       if(message.player && message.player.id===palmonNetwork.id){ palmonNetwork.teamId=message.player.teamId||null; palmonNetwork.teamName=message.player.teamName||null; renderTeamStatus(); }
@@ -3343,6 +3544,7 @@ function connectPalmonNetwork(){
     if(message.type === 'mapReset' && (message.mapSeed || message.seed)){
       if(Array.isArray(message.builds)) replaceServerBuildSnapshot(message.builds);
       applyMapSeed(message.mapSeed || message.seed,true);
+      if(message.enemyState?.ready) applySharedEnemyState(message.enemyState);
     }
     if(message.type === 'playerInteraction' || message.type === 'interact'){
       const fromName = (message.from && message.from.name) || message.fromName || 'A player';
@@ -3354,6 +3556,7 @@ function connectPalmonNetwork(){
     if(palmonNetwork.ws!==socket) return;
     palmonNetwork.connected = false;
     palmonNetwork.ws = null;
+    palmonNetwork.enemyAuthorityId = null;
     if(palmonNetwork.stateTimer){ clearInterval(palmonNetwork.stateTimer); palmonNetwork.stateTimer=null; }
     palmonNetwork.remotePlayers.clear();
     palmonNetwork.remoteBuilds.clear();

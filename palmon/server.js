@@ -15,10 +15,20 @@ const teams = new Map();
 const MAX_TEAM_MEMBERS = 20;
 const STATIONARY_TIMEOUT_MS = Math.max(30000, Number(process.env.PALMON_STATIONARY_TIMEOUT_MS) || 180000);
 const MOVEMENT_EPSILON = 0.5;
+const MAX_UPGRADE_LEVEL = 5;
+const UPGRADE_KEYS = ['health', 'speed', 'tame', 'damage', 'armor', 'armyCap', 'gather', 'fireRate', 'dashCd', 'tameRange', 'turretDmg', 'regen'];
+const BASE_PLAYER_SPEED = 245;
+const MAX_SPEED_POTION_MULTIPLIER = 1.8;
+const DASH_MULTIPLIER = 2.8;
+const SERVER_DASH_DURATION_MS = 220;
+const SERVER_MIN_DASH_COOLDOWN_MS = 450; // 1.8s cooldown with the maximum 5 dash upgrades.
+const MOVEMENT_ALLOWANCE_MULTIPLIER = 1.12;
 let nextId = 1;
 let nextBuildId = 1;
 let nextTeamId = 1;
+let enemyAuthorityId = null;
 let mapSeed = Date.now();
+let latestEnemyState = { mapSeed, ready: false, soldiers: [], bots: [] };
 let lastMapResetAt = Date.now();
 
 function send(ws, message) {
@@ -56,6 +66,34 @@ function hasSameTeam(a, b) {
 
 function canDamagePlayer(attacker, target) {
   return !!attacker && !!target && attacker.id !== target.id && !hasSameTeam(attacker, target);
+}
+
+function cleanUpgradeLevels(raw) {
+  const cleaned = {};
+  for (const key of UPGRADE_KEYS) {
+    const value = Number(raw && raw[key]);
+    cleaned[key] = Number.isFinite(value) ? Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Math.floor(value))) : 0;
+  }
+  return cleaned;
+}
+
+function spendDamageBudget(player, channel, amount, maxPerSecond) {
+  const now = Date.now();
+  if (!player.damageBudgets) player.damageBudgets = {};
+  let budget = player.damageBudgets[channel];
+  if (!budget || now - budget.startedAt >= 1000) {
+    budget = { startedAt: now, used: 0 };
+    player.damageBudgets[channel] = budget;
+  }
+  if (budget.used + amount > maxPerSecond) return false;
+  budget.used += amount;
+  return true;
+}
+
+function registerSpeedStrike(player, now) {
+  player.speedStrikes = (player.speedStrikes || []).filter(at => now - at < 10000);
+  player.speedStrikes.push(now);
+  return player.speedStrikes.length >= 6;
 }
 
 function publicTeam(team) {
@@ -128,6 +166,38 @@ function snapshot() {
   return [...players.values()].map(publicPlayer);
 }
 
+function cleanEnemyState(raw) {
+  const stateSeed = Number(raw && raw.mapSeed);
+  const soldiers = (Array.isArray(raw && raw.soldiers) ? raw.soldiers : []).slice(0, 180)
+    .map(s => ({
+      id: String(s && s.id != null ? s.id : '' ).slice(0, 80),
+      type: String(s && s.type || 'Recruit').slice(0, 40),
+      x: Number(s && s.x), y: Number(s && s.y),
+      hp: Number(s && s.hp), maxHp: Number(s && s.maxHp),
+      state: ['wild', 'hostile', 'tamed'].includes(s && s.state) ? s.state : 'wild',
+      ownerId: s && s.ownerId != null ? String(s.ownerId).slice(0, 80) : null,
+      angle: Number(s && s.angle) || 0
+    }))
+    .filter(s => s.id && Number.isFinite(s.x) && Number.isFinite(s.y) && Number.isFinite(s.hp) && s.hp > 0 && Number.isFinite(s.maxHp))
+    .map(s => ({ ...s, x: Math.max(0, Math.min(WORLD_W, s.x)), y: Math.max(0, Math.min(WORLD_H, s.y)), hp: Math.max(0, Math.min(100000, s.hp)), maxHp: Math.max(1, Math.min(100000, s.maxHp)) }));
+  const bots = (Array.isArray(raw && raw.bots) ? raw.bots : []).slice(0, 12)
+    .map(b => ({
+      id: String(b && b.id != null ? b.id : '').slice(0, 80),
+      x: Number(b && b.x), y: Number(b && b.y),
+      hp: Number(b && b.hp), maxHp: Number(b && b.maxHp),
+      angle: Number(b && b.angle) || 0,
+      radius: Math.max(8, Math.min(50, Number(b && b.radius) || 20)),
+      weaponName: String(b && b.weaponName || 'Rifle').slice(0, 40)
+    }))
+    .filter(b => b.id && Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(b.hp) && b.hp > 0 && Number.isFinite(b.maxHp))
+    .map(b => ({ ...b, x: Math.max(0, Math.min(WORLD_W, b.x)), y: Math.max(0, Math.min(WORLD_H, b.y)), hp: Math.max(0, Math.min(100000, b.hp)), maxHp: Math.max(1, Math.min(100000, b.maxHp)) }));
+  return { mapSeed: Number.isFinite(stateSeed) ? Math.floor(stateSeed) : mapSeed, ready: true, soldiers, bots };
+}
+
+function publishEnemyAuthority() {
+  broadcast({ type: 'enemyAuthority', authorityId: enemyAuthorityId, enemyState: latestEnemyState, mapSeed });
+}
+
 function publicBuild(build, viewer = null) {
   const ownedByYou = !!(viewer && build.ownerKey && viewer.ownerKey && build.ownerKey === viewer.ownerKey);
   return {
@@ -161,8 +231,8 @@ function json(res, code, data) {
 }
 
 const server = http.createServer((req, res) => {
-  if (req.url === '/health') return json(res, 200, { ok: true, players: players.size, builds: builds.size, stationaryTimeoutMs: STATIONARY_TIMEOUT_MS, mapSeed, mapRotateMs: MAP_ROTATE_MS, buildingPersistence: 'map-rotation-only', chat: true, voiceSignaling: true, pvp: true });
-  if (req.url === '/api/status') return json(res, 200, { ok: true, players: players.size, builds: builds.size, stationaryTimeoutMs: STATIONARY_TIMEOUT_MS, mapSeed, mapRotateMs: MAP_ROTATE_MS, buildingPersistence: 'map-rotation-only', chat: true, voiceSignaling: true, pvp: true });
+  if (req.url === '/health') return json(res, 200, { ok: true, players: players.size, builds: builds.size, stationaryTimeoutMs: STATIONARY_TIMEOUT_MS, mapSeed, mapRotateMs: MAP_ROTATE_MS, buildingPersistence: 'map-rotation-only', chat: true, voiceSignaling: true, pvp: true, sharedEnemies: true, antiCheat: true, maxUpgradeLevel: MAX_UPGRADE_LEVEL, serverMovementChecks: true, damageRateLimits: true });
+  if (req.url === '/api/status') return json(res, 200, { ok: true, players: players.size, builds: builds.size, stationaryTimeoutMs: STATIONARY_TIMEOUT_MS, mapSeed, mapRotateMs: MAP_ROTATE_MS, buildingPersistence: 'map-rotation-only', chat: true, voiceSignaling: true, pvp: true, sharedEnemies: true, antiCheat: true, maxUpgradeLevel: MAX_UPGRADE_LEVEL, serverMovementChecks: true, damageRateLimits: true });
 
   const pathname = decodeURIComponent((req.url || '/').split('?')[0]);
   const requested = pathname === '/' ? '/index.html' : pathname;
@@ -198,10 +268,20 @@ wss.on('connection', ws => {
     lastMovedAt: Date.now(),
     lastStateAt: Date.now(),
     afkKicked: false,
-    lastChatAt: 0
+    lastChatAt: 0,
+    hasStarted: false,
+    upgradeLevels: cleanUpgradeLevels(null),
+    lastDashAt: 0,
+    dashUntil: 0,
+    lastDashSignal: false,
+    speedStrikes: [],
+    damageBudgets: {},
+    lastBuildAt: 0
   };
   players.set(player.id, player);
-  send(ws, { type: 'welcome', id: player.id, players: snapshot(), builds: [], teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
+  if (!enemyAuthorityId) enemyAuthorityId = player.id;
+  send(ws, { type: 'welcome', id: player.id, players: snapshot(), builds: [], teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS, enemyAuthorityId, enemyState: latestEnemyState });
+  publishEnemyAuthority();
   broadcast({ type: 'playerJoined', player: publicPlayer(player) }, player.id);
 
   ws.on('message', raw => {
@@ -211,11 +291,79 @@ wss.on('connection', ws => {
       if (message.type === 'join') {
         player.name = String(message.name || 'Palmon Player').trim().slice(0, 20) || 'Palmon Player';
         player.ownerKey = String(message.ownerKey || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || `session-${player.id}`;
-        send(ws, { type: 'snapshot', players: snapshot(), builds: buildSnapshot(player), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
+        send(ws, { type: 'snapshot', players: snapshot(), builds: buildSnapshot(player), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS, enemyAuthorityId, enemyState: latestEnemyState });
         broadcast({ type: 'playerUpdated', player: publicPlayer(player) });
       }
+      if (message.type === 'upgradeSync') {
+        player.upgradeLevels = cleanUpgradeLevels(message.upgrades);
+        send(ws, { type: 'upgradeLevels', upgrades: player.upgradeLevels, maxLevel: MAX_UPGRADE_LEVEL });
+        return;
+      }
+
       if (message.type === 'getTeams') {
         sendTeamList(ws, player);
+        return;
+      }
+
+      if (message.type === 'enemyState') {
+        if (player.id !== enemyAuthorityId) return;
+        const cleaned = cleanEnemyState(message.state || message);
+        if (cleaned.mapSeed !== mapSeed) return;
+        latestEnemyState = cleaned;
+        broadcast({ type: 'enemyState', enemyState: latestEnemyState, authorityId: enemyAuthorityId }, player.id);
+        return;
+      }
+
+      if (message.type === 'enemyTame') {
+        const enemyId = String(message.enemyId || '').slice(0, 80);
+        const target = latestEnemyState.soldiers.find(enemy => enemy.id === enemyId && enemy.state === 'wild');
+        if (!target || !enemyAuthorityId || enemyAuthorityId === player.id) return;
+        const dx = target.x - player.x, dy = target.y - player.y;
+        if ((dx * dx) + (dy * dy) > 450 * 450) return;
+        const authority = players.get(enemyAuthorityId);
+        if (authority) send(authority.ws, {
+          type: 'applyEnemyTame', enemyId, tamerId: player.id,
+          tameChance: Math.max(1, Math.min(95, Number(message.tameChance) || 1))
+        });
+        return;
+      }
+
+      if (message.type === 'enemyTameResult') {
+        if (player.id !== enemyAuthorityId) return;
+        const tamer = players.get(String(message.tamerId || ''));
+        if (tamer) send(tamer.ws, {
+          type: 'enemyTameResult', enemyId: String(message.enemyId || ''),
+          success: message.success === true,
+          x: Math.max(0, Math.min(WORLD_W, Number(message.x) || 0)),
+          y: Math.max(0, Math.min(WORLD_H, Number(message.y) || 0))
+        });
+        return;
+      }
+
+      if (message.type === 'enemyDamage') {
+        const enemyId = String(message.enemyId || '').slice(0, 80);
+        const damage = Number(message.damage);
+        if (!enemyId || !Number.isFinite(damage) || damage <= 0 || damage > 300 || !enemyAuthorityId || enemyAuthorityId === player.id) return;
+        const target = [...latestEnemyState.soldiers, ...latestEnemyState.bots].find(enemy => enemy.id === enemyId);
+        if (!target) return;
+        const dx = target.x - player.x, dy = target.y - player.y;
+        if ((dx * dx) + (dy * dy) > 1900 * 1900) return;
+        if (!spendDamageBudget(player, 'enemy', damage, 2200)) return;
+        const authority = players.get(enemyAuthorityId);
+        if (authority) send(authority.ws, { type: 'applyEnemyDamage', enemyId, damage: Math.min(300, damage), state: ['wild', 'hostile', 'tamed'].includes(message.state) ? message.state : null, attackerId: player.id, attackerName: player.name });
+        return;
+      }
+
+      if (message.type === 'enemyKilled') {
+        if (player.id !== enemyAuthorityId) return;
+        const attacker = players.get(String(message.attackerId || ''));
+        if (!attacker || attacker.id === enemyAuthorityId) return;
+        send(attacker.ws, {
+          type: 'enemyReward',
+          enemyKind: message.enemyKind === 'bot' ? 'bot' : 'soldier',
+          x: Math.max(0, Math.min(WORLD_W, Number(message.x) || 0)),
+          y: Math.max(0, Math.min(WORLD_H, Number(message.y) || 0))
+        });
         return;
       }
 
@@ -256,6 +404,7 @@ wss.on('connection', ws => {
         // Long-range weapons can travel up to roughly 1,680 world units before
         // their client projectile expires, so allow a little network movement margin.
         if ((dx * dx) + (dy * dy) > 1800 * 1800) return;
+        if (!spendDamageBudget(player, 'player', damage, 1800)) return;
         send(target.ws, { type: 'playerDamage', damage: Math.min(200, damage), attackerId: player.id, attackerName: player.name });
         return;
       }
@@ -329,16 +478,56 @@ wss.on('connection', ws => {
       }
 
       if (message.type === 'state') {
+        player.hasStarted = true;
+        const currentAuthority = players.get(enemyAuthorityId);
+        if (!currentAuthority || !currentAuthority.hasStarted) {
+          if (enemyAuthorityId !== player.id) {
+            enemyAuthorityId = player.id;
+            publishEnemyAuthority();
+          }
+        }
         const x = Number(message.x);
         const y = Number(message.y);
         const angle = Number(message.angle);
-        const nextX = Number.isFinite(x) ? Math.max(0, Math.min(WORLD_W, x)) : player.x;
-        const nextY = Number.isFinite(y) ? Math.max(0, Math.min(WORLD_H, y)) : player.y;
+        let requestedX = Number.isFinite(x) ? Math.max(0, Math.min(WORLD_W, x)) : player.x;
+        let requestedY = Number.isFinite(y) ? Math.max(0, Math.min(WORLD_H, y)) : player.y;
         const now = Date.now();
-        if (Math.hypot(nextX - player.x, nextY - player.y) > MOVEMENT_EPSILON) player.lastMovedAt = now;
+        const elapsedSeconds = Math.max(0.05, Math.min(0.5, (now - player.lastStateAt) / 1000));
+
+        // A dash signal is accepted only once per server-controlled cooldown.
+        const wantsDash = message.dashActive === true;
+        if (wantsDash && !player.lastDashSignal && now - player.lastDashAt >= SERVER_MIN_DASH_COOLDOWN_MS) {
+          player.lastDashAt = now;
+          player.dashUntil = now + SERVER_DASH_DURATION_MS;
+        }
+        player.lastDashSignal = wantsDash;
+
+        // Client-reported speed, position and upgrade caps are never trusted.
+        // The server calculates the maximum legal speed from its own clamped upgrade level.
+        const speedLevel = Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Number(player.upgradeLevels.speed) || 0));
+        const legalRunSpeed = BASE_PLAYER_SPEED * (1 + speedLevel * 0.10) * MAX_SPEED_POTION_MULTIPLIER;
+        const legalSpeed = now < player.dashUntil ? legalRunSpeed * DASH_MULTIPLIER : legalRunSpeed;
+        const allowedDistance = legalSpeed * elapsedSeconds * MOVEMENT_ALLOWANCE_MULTIPLIER;
+        const dx = requestedX - player.x;
+        const dy = requestedY - player.y;
+        const requestedDistance = Math.hypot(dx, dy);
+        let movementCorrected = false;
+        if (requestedDistance > allowedDistance && requestedDistance > 0) {
+          const ratio = allowedDistance / requestedDistance;
+          requestedX = player.x + dx * ratio;
+          requestedY = player.y + dy * ratio;
+          movementCorrected = true;
+          if (requestedDistance > allowedDistance * 2.5 && registerSpeedStrike(player, now)) {
+            send(ws, { type: 'antiCheatKick', message: 'Repeated impossible movement detected. Reconnect without speed modifications.' });
+            try { ws.close(4008, 'Impossible movement detected'); } catch (_) { try { ws.terminate(); } catch (_) {} }
+            return;
+          }
+        }
+        if (Math.hypot(requestedX - player.x, requestedY - player.y) > MOVEMENT_EPSILON) player.lastMovedAt = now;
         player.lastStateAt = now;
-        player.x = nextX;
-        player.y = nextY;
+        player.x = requestedX;
+        player.y = requestedY;
+        if (movementCorrected) send(ws, { type: 'positionCorrection', x: player.x, y: player.y });
         if (Number.isFinite(angle)) player.angle = angle;
         if (typeof message.command === 'string') player.command = String(message.command).slice(0, 16);
         if (Array.isArray(message.soldiers)) {
@@ -352,6 +541,9 @@ wss.on('connection', ws => {
       }
       if ((message.type === 'build' || message.type === 'buildPlaced') && message.build && typeof message.build.kind === 'string') {
         const b = message.build;
+        const now = Date.now();
+        if (now - player.lastBuildAt < 250) return;
+        player.lastBuildAt = now;
         const x = Number(b.x), y = Number(b.y), hp = Number(b.hp), maxHp = Number(b.maxHp), radius = Number(b.radius);
         if (![x, y, hp, maxHp, radius].every(Number.isFinite)) return;
         if (x < 0 || x > WORLD_W || y < 0 || y > WORLD_H) return;
@@ -409,7 +601,8 @@ wss.on('connection', ws => {
         if (now - lastMapResetAt < MAP_ROTATE_MS - 2000) return;
         mapSeed = Number.isFinite(Number(message.seed)) ? Math.floor(Number(message.seed)) : now;
         lastMapResetAt = now;
-        broadcast({ type: 'mapReset', seed: mapSeed, mapSeed });
+        latestEnemyState = { mapSeed, ready: false, soldiers: [], bots: [] };
+        broadcast({ type: 'mapReset', seed: mapSeed, mapSeed, enemyState: latestEnemyState, enemyAuthorityId });
       }
     } catch (_) {}
   });
@@ -418,6 +611,10 @@ wss.on('connection', ws => {
     if (!players.has(player.id)) return;
     removePlayerFromTeam(player);
     players.delete(player.id);
+    if (enemyAuthorityId === player.id) {
+      enemyAuthorityId = players.keys().next().value || null;
+      publishEnemyAuthority();
+    }
 
     // Buildings remain during map rotations, but are removed when their
     // owner disconnects or is AFK-kicked.
@@ -454,14 +651,15 @@ setInterval(() => {
 
 setInterval(() => {
   for (const viewer of players.values()) {
-    send(viewer.ws, { type: 'snapshot', players: snapshot(), builds: buildSnapshot(viewer), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS });
+    send(viewer.ws, { type: 'snapshot', players: snapshot(), builds: buildSnapshot(viewer), teams: teamList(), mapSeed, mapRotateMs: MAP_ROTATE_MS, enemyAuthorityId, enemyState: latestEnemyState });
   }
 }, 100);
 
 setInterval(() => {
   mapSeed = Date.now();
   lastMapResetAt = Date.now();
-  broadcast({ type: 'mapReset', mapSeed, mapRotateMs: MAP_ROTATE_MS });
+  latestEnemyState = { mapSeed, ready: false, soldiers: [], bots: [] };
+  broadcast({ type: 'mapReset', mapSeed, mapRotateMs: MAP_ROTATE_MS, enemyState: latestEnemyState, enemyAuthorityId });
 }, MAP_ROTATE_MS);
 
 server.listen(PORT, HOST, () => {

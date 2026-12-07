@@ -9,6 +9,7 @@ const MAX_PLAYERS = 5;
 const QUEUE_SECONDS = 30;
 const LOBBY_SECONDS = 30;
 const MATCH_SECONDS = 300;
+const BIRD_COLORS = ['#EF3030', '#AEEF30', '#30EF80', '#307CEF', '#C130EF'];
 const players = new Set();
 const waiting = [];
 const rooms = new Map();
@@ -28,6 +29,25 @@ function randomName(usedNames) {
   return 'Bird ' + Math.floor(1000 + Math.random() * 9000);
 }
 
+function shuffledBirdColors() {
+  const colors = BIRD_COLORS.slice();
+  for (let i = colors.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [colors[i], colors[j]] = [colors[j], colors[i]];
+  }
+  return colors;
+}
+
+function assignRoomSlot(room, player) {
+  let slot = 0;
+  while (room.players.some(member => member.slot === slot)) slot++;
+  player.slot = slot;
+  player.color = room.palette[slot];
+  player.y = 250;
+  player.velocity = 0;
+  player.alive = true;
+}
+
 function send(ws, message) {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
 }
@@ -39,7 +59,12 @@ function roomPlayers(room) {
       score: player.score,
       deaths: player.deaths,
       bot: Boolean(player.bot),
-      me: false
+      me: false,
+      color: player.color,
+      slot: player.slot,
+      y: player.y,
+      velocity: player.velocity,
+      alive: player.alive
     }))
     .sort((a, b) => b.score - a.score || a.deaths - b.deaths);
 }
@@ -78,15 +103,17 @@ function broadcastLobby(room, countdown) {
 function addBots(room) {
   const usedNames = new Set(room.players.map(player => player.name));
   while (room.players.length < MAX_PLAYERS) {
-    room.players.push({
+    const bot = {
       name: randomName(usedNames),
       bot: true,
       score: 0,
       deaths: 0,
       nextDeath: 35 + Math.floor(Math.random() * 45),
       secondsUntilPoint: 2 + Math.floor(Math.random() * 4)
-    });
-    usedNames.add(room.players[room.players.length - 1].name);
+    };
+    assignRoomSlot(room, bot);
+    room.players.push(bot);
+    usedNames.add(bot.name);
   }
 }
 
@@ -154,6 +181,9 @@ function startMatch(room) {
         player.deaths += 1;
         player.nextDeath = 35 + Math.floor(Math.random() * 45);
       }
+      const elapsed = MATCH_SECONDS - room.remaining;
+      player.y = 250 + Math.sin(elapsed * 0.13 + player.slot * 1.7) * 95;
+      player.velocity = Math.cos(elapsed * 0.13 + player.slot * 1.7) * 12;
     }
 
     if (room.remaining <= 0) {
@@ -177,6 +207,7 @@ function createRoom(roomPlayersInput, soloQueueTimeout) {
     id: nextRoomId++,
     players: [],
     humans: [],
+    palette: shuffledBirdColors(),
     started: false,
     remaining: MATCH_SECONDS,
     lobbyTimer: null,
@@ -189,6 +220,7 @@ function createRoom(roomPlayersInput, soloQueueTimeout) {
     player.roomId = room.id;
     player.score = 0;
     player.deaths = 0;
+    assignRoomSlot(room, player);
     room.players.push(player);
     room.humans.push(player);
   }
@@ -245,6 +277,7 @@ function joinQueue(player) {
     player.roomId = openRoom.id;
     player.score = 0;
     player.deaths = 0;
+    assignRoomSlot(openRoom, player);
     openRoom.players.push(player);
     openRoom.humans.push(player);
     const countdown = getLobbyRemaining(openRoom);
@@ -323,6 +356,23 @@ function handleMessage(player, message) {
   }
 
   const room = player.roomId && rooms.get(player.roomId);
+  if (message.type === 'birdState') {
+    if (!room || !room.started) return;
+    if (!Number.isFinite(message.y) || !Number.isFinite(message.velocity) ||
+        typeof message.alive !== 'boolean') {
+      send(player.ws, { type: 'error', message: 'Invalid bird position update.' });
+      return;
+    }
+    player.y = Math.max(14, Math.min(626, message.y));
+    player.velocity = Math.max(-20, Math.min(20, message.velocity));
+    player.alive = message.alive;
+    const now = Date.now();
+    if (!player.lastBirdBroadcast || now - player.lastBirdBroadcast >= 80) {
+      player.lastBirdBroadcast = now;
+      broadcastRoom(room, { type: 'birdPositions', players: roomPlayers(room) });
+    }
+    return;
+  }
   if (!room || !room.started || message.type !== 'stats') return;
   if (!Number.isSafeInteger(message.score) || message.score < 0 ||
       !Number.isSafeInteger(message.deaths) || message.deaths < 0) {

@@ -222,6 +222,15 @@
             margin: 3px 0;
         }
 
+        .leader-color {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            margin-right: 4px;
+            border: 1px solid rgba(0, 0, 0, 0.4);
+            border-radius: 50%;
+        }
+
         .leader-row.me {
             color: #ffe36b;
         }
@@ -348,6 +357,7 @@
         let botScore = 0;
         let botDeaths = 0;
         let botFrames = 0;
+        let birdUpdateTimer = null;
 
         // Physics Constants
         const GRAVITY = 0.4;
@@ -366,6 +376,7 @@
             y: 250,
             radius: 14,
             velocity: 0,
+            color: '#f9d023',
             
             draw() {
                 ctx.save();
@@ -380,8 +391,8 @@
 
                 // Body (Gradient Yellow/Orange)
                 let bodyGrad = ctx.createRadialGradient(0, 2, 0, 0, 0, this.radius);
-                bodyGrad.addColorStop(0, '#f9d023');
-                bodyGrad.addColorStop(1, '#ff9000');
+                bodyGrad.addColorStop(0, this.color);
+                bodyGrad.addColorStop(1, darkerColor(this.color));
                 
                 ctx.beginPath();
                 ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
@@ -467,6 +478,80 @@
                 }
             }
         };
+
+        function darkerColor(color) {
+            const value = Number.parseInt(color.slice(1), 16);
+            const red = Math.floor(((value >> 16) & 255) * 0.62);
+            const green = Math.floor(((value >> 8) & 255) * 0.62);
+            const blue = Math.floor((value & 255) * 0.62);
+            return '#' + [red, green, blue].map(channel => channel.toString(16).padStart(2, '0')).join('');
+        }
+
+        function shuffledBirdColors() {
+            const colors = ['#EF3030', '#AEEF30', '#30EF80', '#307CEF', '#C130EF'];
+            for (let i = colors.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [colors[i], colors[j]] = [colors[j], colors[i]];
+            }
+            return colors;
+        }
+
+        function drawOtherBirds() {
+            if (mode !== 'multi' && mode !== 'bot') return;
+
+            matchPlayers.forEach((player, index) => {
+                if (player.name === playerName || player.me || player.alive === false) return;
+                const color = /^#[\da-f]{6}$/i.test(player.color || '') ? player.color : '#307CEF';
+                const slot = Number.isInteger(player.slot) ? player.slot : index;
+                const x = mode === 'bot' ? 270 : 140 + slot * 45;
+                const targetY = Number.isFinite(player.y) ? player.y : 250;
+                player.displayY = Number.isFinite(player.displayY)
+                    ? player.displayY + (targetY - player.displayY) * 0.22
+                    : targetY;
+
+                ctx.save();
+                ctx.translate(x, player.displayY);
+                ctx.rotate(Math.max(-Math.PI / 4, Math.min(Math.PI / 2.5, (player.velocity || 0) * 0.06)));
+                ctx.beginPath();
+                ctx.arc(0, 0, 11, 0, Math.PI * 2);
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.strokeStyle = '#543847';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.ellipse(-3, 3 + Math.sin(frameCount * 0.35 + index) * 3, 6, 4, -0.2, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff';
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(4, -4, 3.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(5, -4, 1.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#000';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(8, 1);
+                ctx.lineTo(18, 4);
+                ctx.lineTo(8, 8);
+                ctx.closePath();
+                ctx.fillStyle = '#f56c42';
+                ctx.fill();
+                ctx.restore();
+
+                ctx.save();
+                ctx.font = '9px Orbitron, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+                ctx.fillStyle = '#fff';
+                ctx.strokeText(player.name, x, player.displayY - 15);
+                ctx.fillText(player.name, x, player.displayY - 15);
+                ctx.restore();
+            });
+        }
 
         // Pipe Class Generator
         class Pipe {
@@ -628,24 +713,34 @@
             frameCount = 0;
             scoreHud.innerText = '0';
             scoreHud.style.top = mode === 'normal' ? '25px' : '58px';
+            bird.color = '#f9d023';
             startScreen.classList.add('hidden');
             gameoverScreen.classList.add('hidden');
             lobbyScreen.classList.add('hidden');
             if (mode === 'multi') {
                 matchActive = true;
+                const self = matchPlayers.find(player => player.name === playerName);
+                if (self && /^#[\da-f]{6}$/i.test(self.color || '')) bird.color = self.color;
                 matchHud.style.display = 'flex';
                 updateMatchHud();
                 sendMatchStats();
+                startBirdUpdates();
             } else if (mode === 'bot') {
                 matchActive = false;
+                playerName = 'You';
+                const colors = shuffledBirdColors();
+                bird.color = colors[0];
+                matchPlayers = [
+                    { name: 'You', score: 0, deaths: 0, me: true, color: bird.color, slot: 0 },
+                    { name: 'Sky Hopper', score: 0, deaths: 0, me: false, color: colors[1], slot: 1, y: 250, velocity: 0 }
+                ];
                 matchHud.style.display = 'flex';
                 matchClock.innerText = 'BOT';
-                renderLeaderboard(matchLeaderboard, [
-                    { name: 'You', score: 0, deaths: 0, me: true },
-                    { name: 'Sky Hopper', score: 0, deaths: 0 }
-                ]);
+                renderLeaderboard(matchLeaderboard, matchPlayers);
             } else {
                 matchActive = false;
+                playerName = '';
+                bird.color = shuffledBirdColors()[0];
                 matchHud.style.display = 'none';
             }
         }
@@ -655,6 +750,7 @@
                 gameState = 'RESPAWN';
                 matchDeaths++;
                 sendMatchStats();
+                sendBirdState();
                 window.setTimeout(() => {
                     if (!matchActive || gameState !== 'RESPAWN') return;
                     pipes = [];
@@ -663,6 +759,7 @@
                     bird.velocity = 0;
                     gameState = 'PLAYING';
                     scoreHud.innerText = matchScore;
+                    sendBirdState();
                 }, 1200);
                 return;
             }
@@ -687,6 +784,10 @@
 
         function leaveMatch() {
             matchActive = false;
+            if (birdUpdateTimer) {
+                clearInterval(birdUpdateTimer);
+                birdUpdateTimer = null;
+            }
             if (socket) {
                 if (socket.readyState === WebSocket.OPEN) sendSocket({ type: 'leave' });
                 socket.close();
@@ -719,10 +820,26 @@
         function renderLeaderboard(element, players) {
             element.innerHTML = players.map((player, index) =>
                 '<div class="leader-row' + (player.me ? ' me' : '') + '">' +
-                '<span>' + (index + 1) + '. ' + escapeText(player.name) + '</span>' +
+                '<span><i class="leader-color" style="background-color:' +
+                (/^#[\da-f]{6}$/i.test(player.color || '') ? player.color : '#777') +
+                '"></i>' + (index + 1) + '. ' + escapeText(player.name) + '</span>' +
                 '<span>' + player.score + ' | ' + player.deaths + ' ☠</span>' +
                 '</div>'
             ).join('');
+        }
+
+        function updateMatchPlayers(players) {
+            const previousPlayers = new Map(matchPlayers.map(player => [player.name, player]));
+            matchPlayers = players.map(player => {
+                const previous = previousPlayers.get(player.name);
+                return {
+                    ...player,
+                    me: player.name === playerName,
+                    displayY: previous && Number.isFinite(previous.displayY)
+                        ? previous.displayY
+                        : player.y
+                };
+            });
         }
 
         function escapeText(text) {
@@ -742,6 +859,23 @@
             if (mode === 'multi' && matchActive) {
                 sendSocket({ type: 'stats', score: matchScore, deaths: matchDeaths });
             }
+        }
+
+        function sendBirdState() {
+            if (mode === 'multi' && matchActive && gameState !== 'GAMEOVER') {
+                sendSocket({
+                    type: 'birdState',
+                    y: bird.y,
+                    velocity: bird.velocity,
+                    alive: gameState === 'PLAYING'
+                });
+            }
+        }
+
+        function startBirdUpdates() {
+            if (birdUpdateTimer) clearInterval(birdUpdateTimer);
+            sendBirdState();
+            birdUpdateTimer = window.setInterval(sendBirdState, 100);
         }
 
         function startMultiplayer() {
@@ -782,34 +916,34 @@
                     lobbyCountdown.innerText = formatTime(message.countdown);
                 } else if (message.type === 'matchFound') {
                     playerName = message.name;
-                    matchPlayers = message.players || [];
+                    updateMatchPlayers(message.players || []);
                     lobbyStartBtn.disabled = false;
                     lobbyStatus.innerText = message.message || 'Match ready. You can start now or wait for the lobby.';
                     lobbyCountdown.innerText = message.countdown > 0 ? formatTime(message.countdown) : 'READY';
                     updateMatchHud();
                 } else if (message.type === 'lobbyUpdate') {
-                    matchPlayers = message.players || matchPlayers;
+                    updateMatchPlayers(message.players || matchPlayers);
                     lobbyCountdown.innerText = formatTime(message.countdown);
                     lobbyStatus.innerText = 'Waiting for more players. The match starts when the lobby timer ends.';
                     updateMatchHud();
                 } else if (message.type === 'matchStart') {
-                    matchPlayers = message.players || [];
-                    matchRemaining = message.duration || 300;
                     playerName = message.name || playerName;
+                    updateMatchPlayers(message.players || []);
+                    matchRemaining = message.duration || 300;
                     startGame();
                 } else if (message.type === 'matchState') {
-                    matchPlayers = (message.players || matchPlayers).map(player => ({
-                        ...player,
-                        me: player.name === playerName
-                    }));
+                    updateMatchPlayers(message.players || matchPlayers);
                     matchRemaining = message.remaining;
                     updateMatchHud();
+                } else if (message.type === 'birdPositions') {
+                    updateMatchPlayers(message.players || matchPlayers);
                 } else if (message.type === 'matchEnd') {
                     matchActive = false;
-                    matchPlayers = (message.players || matchPlayers).map(player => ({
-                        ...player,
-                        me: player.name === playerName
-                    }));
+                    if (birdUpdateTimer) {
+                        clearInterval(birdUpdateTimer);
+                        birdUpdateTimer = null;
+                    }
+                    updateMatchPlayers(message.players || matchPlayers);
                     matchHud.style.display = 'none';
                     const winner = matchPlayers[0];
                     gameState = 'GAMEOVER';
@@ -957,10 +1091,12 @@
                         botDeaths++;
                         botFrames = 0;
                     }
-                    renderLeaderboard(matchLeaderboard, [
-                        { name: 'You', score: score, deaths: 0, me: true },
-                        { name: 'Sky Hopper', score: botScore, deaths: botDeaths }
-                    ]);
+                    matchPlayers[0].score = score;
+                    matchPlayers[1].score = botScore;
+                    matchPlayers[1].deaths = botDeaths;
+                    matchPlayers[1].y = 250 + Math.sin(botFrames * 0.045) * 105;
+                    matchPlayers[1].velocity = Math.cos(botFrames * 0.045) * 5;
+                    renderLeaderboard(matchLeaderboard, matchPlayers);
                 }
             } else if (gameState === 'START') {
                 frameCount++;
@@ -979,6 +1115,8 @@
                     bird.y = canvas.height - GROUND_HEIGHT - bird.radius;
                 }
             }
+
+            drawOtherBirds();
 
             // Always draw ground on top of pipes
             drawGround();

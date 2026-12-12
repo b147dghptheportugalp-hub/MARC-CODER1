@@ -257,7 +257,7 @@
   .c-legendary { color: var(--legendary); text-shadow: 0 0 8px var(--legendary); }
 
   #startOverlay{position:absolute;inset:0;z-index:30;background:radial-gradient(circle, #1a2318 0%, #060907 100%);
-    display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;pointer-events:auto;}
+    display:flex;align-items:center;justify-content:center;justify-content:safe center;overflow-y:auto;flex-direction:column;text-align:center;pointer-events:auto;}
   #startOverlay h1{font-size:64px;margin:0;letter-spacing:12px;color:var(--amber);text-shadow:0 0 30px rgba(232,163,61,.5);}
   #startBtn{margin-top:30px;padding:14px 44px;background:var(--amber);color:#1a1408;border:none;
     font-weight:bold;letter-spacing:4px;font-size:16px;cursor:pointer;border-radius:4px;box-shadow:0 0 20px rgba(232,163,61,0.4);}
@@ -348,6 +348,23 @@
     #joystick-stick,#aim-stick{width:36px!important;height:36px!important;}
   }
 
+</style>
+<style>
+/* Keep Palmon chat from covering other text */
+#palmonChat{width:min(270px,34vw);padding:6px;font-size:10px;}
+#chatMessages{height:84px;}
+#controls{left:calc(26px + min(270px, 34vw));right:192px;}
+@media (pointer: coarse), (max-width: 700px){
+  #palmonChat{top:calc(8px + env(safe-area-inset-top, 0px))!important;bottom:auto!important;left:8px!important;width:min(175px, 40vw)!important;padding:4px!important;}
+  #chatMessages{height:48px!important;}
+  body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+  button,.opt{touch-action:manipulation;}
+  #buildBar{flex-wrap:wrap;justify-content:center;width:min(94vw,430px);bottom:185px!important;gap:4px!important;}
+  #buildBar .opt{padding:8px;font-size:10px;}
+  .modal-box{width:96vw!important;max-width:96vw!important;max-height:92dvh!important;overflow-y:auto!important;padding:10px!important;}
+  .modal-box .grid-list{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important;}
+  .modal-box .btn-action{min-height:38px;}
+}
 </style>
 </head>
 <body>
@@ -472,7 +489,8 @@
   <div class="opt" id="opt4">4·Spike(15w)</div>
   <div class="opt" id="opt5">5·Heal Beacon(25w,25s)</div>
   <div class="opt" id="opt6">6·Weapon Smith(50w,50s)</div>
-  <div class="opt" id="opt7">7·Work Bench(40w,35s)</div>
+  <div class="opt" id="opt7">7·Gun Smith(40w,35s)</div>
+  <div class="opt" id="opt8">8·Cauldron(45w,30s)</div>
 </div>
 
 <div class="hud panel" id="minimapWrap"><canvas id="minimap" width="160" height="160"></canvas></div>
@@ -493,7 +511,10 @@
   <div class="modal-box" style="width:750px;">
     <h2 class="modal-header">WEAPON SMITH</h2>
     <div style="text-align:center;font-size:12px;color:var(--ink-dim);margin-bottom:12px;">Craft powerful weapons using gathered resources and kills.</div>
-    <div class="grid-list" id="craftingList"></div>
+    <div style="overflow-y:auto;max-height:58vh;min-height:0;">
+      <h3 style="margin:4px 0;">Melee weapons</h3><div class="grid-list" id="craftingList" style="max-height:none;overflow:visible;"></div>
+      <h3 style="margin:14px 0 4px;">Shields</h3><div class="grid-list" id="shieldCraftingList" style="max-height:none;overflow:visible;"></div>
+    </div>
     <div style="margin-top:20px;text-align:center; flex:none;">
       <button class="btn-action" style="padding:10px 30px;font-size:13px;" onclick="toggleCraftingModal()">CLOSE (C)</button>
     </div>
@@ -502,9 +523,9 @@
 
 <div id="shieldCraftModal" class="modal-overlay">
   <div class="modal-box" style="width:650px;max-width:94vw;">
-    <h2 class="modal-header">WORK BENCH · SHIELDS</h2>
-    <p style="text-align:center;color:var(--ink-dim);font-size:12px;">Craft a shield and equip it or store it for later.</p>
-    <div class="grid-list" id="shieldCraftingList"></div>
+    <h2 class="modal-header">GUN SMITH</h2>
+    <p style="text-align:center;color:var(--ink-dim);font-size:12px;">Craft a gun, then equip it or store it.</p>
+    <div class="grid-list" id="gunList" style="max-height:60vh;overflow-y:auto;"></div>
     <div style="margin-top:16px;text-align:center;"><button class="btn-action" onclick="toggleShieldCraftingModal()">CLOSE</button></div>
   </div>
 </div>
@@ -557,12 +578,17 @@
   <h1>ARMY.IO 5.6</h1>
   <div style="color:var(--ink-dim);letter-spacing:4px;font-size:14px;margin-bottom:30px;">THE COMMANDER UPDATE</div>
   <div style="max-width:600px;color:var(--ink);font-size:13px;line-height:1.8;border-top:1px solid var(--panel-line);border-bottom:1px solid var(--panel-line);padding:20px;margin-bottom:30px;">
-    Survive, Build, and Conquer! Craft <b>16 new Weapons</b> at the Weapon Smith.<br>
+    Survive, Build, and Conquer! Craft <b>melee weapons and shields</b> at the Weapon Smith and <b>guns</b> at the Gun Smith.<br>
     Upgrade <b>12 HQ Stats</b>. Watch out for up to <b>3 AI Bot Players</b> roaming the map with their own armies—killing them drops <b>Legendary Potions</b> and releases their soldiers.<br>
-    Press <b>B</b> to Build. Press <b>C</b> or USE near a Weapon Smith to craft weapons, or a Work Bench to craft shields. Choose <b>CRAFT & EQUIP</b> or <b>CRAFT & STORE</b>. Collect potions and choose to use or store them. Press <b>I</b> or 🎒 BAG to open Inventory.<br>
+    Press <b>B</b> to Build. Press <b>C</b> or USE near a Weapon Smith for melee weapons and shields, or a Gun Smith for guns. Choose <b>CRAFT & EQUIP</b> or <b>CRAFT & STORE</b>. Collect potions and choose to use or store them. Press <b>I</b> or 🎒 BAG to open Inventory.<br>
     <i>Legendary soldiers feature unique halos and neon graphics!</i>
   </div>
   <button id="startBtn">DROP IN</button>
+  <footer style="max-width:600px;margin-top:22px;padding:0 16px;text-align:center;font-size:11px;line-height:1.6;color:var(--ink-dim);">
+    © 2026 Marc Coder. All Rights Reserved.<br>
+    All original website code, designs, graphics, text and other creative content are protected by copyright.<br>
+    Unauthorised copying, redistribution or modification of original materials is prohibited.
+  </footer>
 </div>
 
 <div id="deathOverlay">
@@ -602,11 +628,50 @@ const GUNS = [
   {id:'ominigun', name:"Obsidian Minigun", rarity:"Legendary", color:"#f59e0b", dmg:28, rate:70, proj:900, ranged:true, type:"minigun", cost:{wood:300, stone:600, kills:50}},
   {id:'tsniper', name:"Thunder Sniper", rarity:"Legendary", color:"#f59e0b", dmg:120, rate:900, proj:1400, ranged:true, type:"railgun", cost:{stone:700, kills:60}, explosive:true},
   {id:'hrocket', name:"Hellfire Rocket Launcher", rarity:"Legendary", color:"#f59e0b", dmg:90, rate:1200, proj:650, ranged:true, type:"rocket", cost:{wood:500, stone:500, kills:75}, explosive:true, big:true},
+  {id:'dagger',name:'Hunter Dagger',rarity:'Common',color:'#b88752',dmg:20,rate:220,proj:0,ranged:false,type:'dagger',reach:70,cost:{wood:50}},
+  {id:'sword_iron',name:'Iron Sword',rarity:'Rare',color:'#60a5fa',dmg:52,rate:420,proj:0,ranged:false,type:'sword',reach:95,cost:{wood:100,stone:80}},
+  {id:'axe_battle',name:'Battle Axe',rarity:'Rare',color:'#60a5fa',dmg:70,rate:700,proj:0,ranged:false,type:'axe',reach:95,cost:{wood:160,stone:120},cleave:true},
+  {id:'hammer_war',name:'War Hammer',rarity:'Epic',color:'#a78bfa',dmg:105,rate:950,proj:0,ranged:false,type:'hammer',reach:100,cost:{wood:200,stone:280,kills:10},cleave:true},
+  {id:'katana',name:'Shadow Katana',rarity:'Epic',color:'#a78bfa',dmg:66,rate:300,proj:0,ranged:false,type:'sword',reach:108,cost:{wood:220,stone:200,kills:15}},
+  {id:'scythe',name:'Reaper Scythe',rarity:'Legendary',color:'#f59e0b',dmg:95,rate:600,proj:0,ranged:false,type:'scythe',reach:135,cost:{wood:300,stone:400,kills:35},cleave:true},
+  {id:'greatsword',name:'Titan Greatsword',rarity:'Legendary',color:'#f59e0b',dmg:140,rate:850,proj:0,ranged:false,type:'sword',reach:130,cost:{wood:400,stone:500,kills:45},cleave:true},
   {id:'spear_wood',name:'Wooden Spear',rarity:'Common',color:'#b88752',dmg:32,rate:520,proj:0,ranged:false,type:'spear',reach:112,cost:{wood:65}},
   {id:'spear_stone',name:'Stone Spear',rarity:'Common',color:'#9ca3af',dmg:46,rate:560,proj:0,ranged:false,type:'spear',reach:120,cost:{wood:90,stone:35}},
   {id:'spear_iron',name:'Iron Spear',rarity:'Rare',color:'#60a5fa',dmg:64,rate:590,proj:0,ranged:false,type:'spear',reach:128,cost:{wood:140,stone:110}},
   {id:'spear_steel',name:'Steel Spear',rarity:'Epic',color:'#a78bfa',dmg:86,rate:620,proj:0,ranged:false,type:'spear',reach:136,cost:{wood:220,stone:210,kills:8}},
   {id:'spear_titan',name:'Titan Spear',rarity:'Legendary',color:'#f59e0b',dmg:115,rate:660,proj:0,ranged:false,type:'spear',reach:148,cost:{wood:350,stone:360,kills:20}}
+  ,{id:'m_club',name:'Spiked Club',rarity:'Common',color:'#a3a3a3',dmg:34,rate:480,proj:0,ranged:false,type:'hammer',reach:85,cost:{wood:55}}
+  ,{id:'m_hatchet',name:'Hatchet',rarity:'Common',color:'#a3a3a3',dmg:30,rate:400,proj:0,ranged:false,type:'axe',reach:80,cost:{wood:45,stone:10}}
+  ,{id:'m_machete',name:'Machete',rarity:'Common',color:'#a3a3a3',dmg:28,rate:300,proj:0,ranged:false,type:'sword',reach:90,cost:{wood:60,stone:15}}
+  ,{id:'m_pike',name:'Long Pike',rarity:'Common',color:'#a3a3a3',dmg:36,rate:620,proj:0,ranged:false,type:'spear',reach:140,cost:{wood:90}}
+  ,{id:'m_cutlass',name:'Cutlass',rarity:'Rare',color:'#3b82f6',dmg:48,rate:360,proj:0,ranged:false,type:'sword',reach:98,cost:{wood:110,stone:70}}
+  ,{id:'m_mace',name:'Flanged Mace',rarity:'Rare',color:'#3b82f6',dmg:68,rate:640,proj:0,ranged:false,type:'hammer',reach:90,cost:{wood:100,stone:130},cleave:true}
+  ,{id:'m_trident',name:'Trident',rarity:'Rare',color:'#3b82f6',dmg:60,rate:520,proj:0,ranged:false,type:'spear',reach:132,cost:{wood:150,stone:100}}
+  ,{id:'m_twinfang',name:'Twin Fang',rarity:'Rare',color:'#3b82f6',dmg:34,rate:180,proj:0,ranged:false,type:'dagger',reach:75,cost:{wood:130,stone:90,kills:4}}
+  ,{id:'m_claymore',name:'Claymore',rarity:'Epic',color:'#a855f7',dmg:98,rate:720,proj:0,ranged:false,type:'sword',reach:120,cost:{wood:220,stone:240,kills:10},cleave:true}
+  ,{id:'m_halberd',name:'Halberd',rarity:'Epic',color:'#a855f7',dmg:92,rate:700,proj:0,ranged:false,type:'axe',reach:140,cost:{wood:260,stone:230,kills:12},cleave:true}
+  ,{id:'m_venom',name:'Venom Kris',rarity:'Epic',color:'#a855f7',dmg:44,rate:170,proj:0,ranged:false,type:'dagger',reach:82,cost:{wood:180,stone:200,kills:14}}
+  ,{id:'m_quake',name:'Quake Maul',rarity:'Epic',color:'#a855f7',dmg:130,rate:1100,proj:0,ranged:false,type:'hammer',reach:108,cost:{wood:200,stone:380,kills:18},cleave:true}
+  ,{id:'m_sunblade',name:'Sunfire Blade',rarity:'Legendary',color:'#f59e0b',dmg:118,rate:500,proj:0,ranged:false,type:'sword',reach:125,cost:{wood:350,stone:450,kills:40},cleave:true}
+  ,{id:'m_voidaxe',name:'Void Cleaver',rarity:'Legendary',color:'#f59e0b',dmg:160,rate:900,proj:0,ranged:false,type:'axe',reach:118,cost:{wood:350,stone:550,kills:50},cleave:true}
+  ,{id:'m_dragonlance',name:'Dragon Lance',rarity:'Legendary',color:'#f59e0b',dmg:135,rate:640,proj:0,ranged:false,type:'spear',reach:165,cost:{wood:450,stone:450,kills:48}}
+  ,{id:'g_revolver',name:'Iron Revolver',rarity:'Common',color:'#a3a3a3',dmg:34,rate:520,proj:850,ranged:true,type:'pistol',cost:{wood:70}}
+  ,{id:'g_nail',name:'Nail Gun',rarity:'Common',color:'#a3a3a3',dmg:10,rate:120,proj:700,ranged:true,type:'smg',cost:{wood:65}}
+  ,{id:'g_sawed',name:'Sawed-Off',rarity:'Common',color:'#a3a3a3',dmg:15,rate:700,proj:600,ranged:true,type:'shotgun',cost:{wood:90},pellets:4}
+  ,{id:'g_musket',name:'Old Musket',rarity:'Common',color:'#a3a3a3',dmg:60,rate:1200,proj:950,ranged:true,type:'sniper',cost:{wood:110}}
+  ,{id:'g_deagle',name:'Hand Cannon',rarity:'Rare',color:'#3b82f6',dmg:55,rate:500,proj:950,ranged:true,type:'pistol',cost:{wood:140,stone:80}}
+  ,{id:'g_vector',name:'Vector SMG',rarity:'Rare',color:'#3b82f6',dmg:17,rate:90,proj:850,ranged:true,type:'smg',cost:{wood:200,stone:90}}
+  ,{id:'g_marksman',name:'Marksman Rifle',rarity:'Rare',color:'#3b82f6',dmg:52,rate:520,proj:1100,ranged:true,type:'sniper',cost:{wood:220,stone:100,kills:5}}
+  ,{id:'g_bulldog',name:'Bulldog AR',rarity:'Rare',color:'#3b82f6',dmg:27,rate:180,proj:850,ranged:true,type:'ar',cost:{wood:190,stone:110}}
+  ,{id:'g_saw',name:'Saw LMG',rarity:'Rare',color:'#3b82f6',dmg:20,rate:120,proj:800,ranged:true,type:'lmg',cost:{wood:260,stone:160,kills:6}}
+  ,{id:'g_dmr',name:'Falcon DMR',rarity:'Epic',color:'#a855f7',dmg:62,rate:380,proj:1150,ranged:true,type:'sniper',cost:{wood:250,stone:260,kills:16}}
+  ,{id:'g_plasma',name:'Plasma Rifle',rarity:'Epic',color:'#a855f7',dmg:36,rate:160,proj:950,ranged:true,type:'ar',cost:{wood:240,stone:300,kills:18}}
+  ,{id:'g_flak',name:'Flak Cannon',rarity:'Epic',color:'#a855f7',dmg:22,rate:700,proj:700,ranged:true,type:'shotgun',cost:{wood:300,stone:320,kills:20},pellets:7}
+  ,{id:'g_grenade',name:'Grenade Launcher',rarity:'Epic',color:'#a855f7',dmg:65,rate:1100,proj:600,ranged:true,type:'rocket',cost:{wood:320,stone:340,kills:22},explosive:true}
+  ,{id:'g_inferno',name:'Inferno SMG',rarity:'Legendary',color:'#f59e0b',dmg:26,rate:80,proj:900,ranged:true,type:'smg',cost:{stone:550,kills:45},isFlame:true}
+  ,{id:'g_storm',name:'Storm LMG',rarity:'Legendary',color:'#f59e0b',dmg:34,rate:90,proj:950,ranged:true,type:'lmg',cost:{wood:400,stone:550,kills:55}}
+  ,{id:'g_rail',name:'Void Railgun',rarity:'Legendary',color:'#f59e0b',dmg:150,rate:1200,proj:1400,ranged:true,type:'railgun',cost:{stone:800,kills:70}}
+  ,{id:'g_nova',name:'Nova Launcher',rarity:'Legendary',color:'#f59e0b',dmg:110,rate:1400,proj:700,ranged:true,type:'rocket',cost:{wood:600,stone:600,kills:80},explosive:true,big:true}
 ];
 
 const SHIELDS = [
@@ -1107,7 +1172,7 @@ function spawnBot(){
   if(dist(x,y,player.x,player.y) < 800) return;
   
   // Assign bot a powerful weapon
-  const eligibleGuns = GUNS.filter(g => g.rarity === 'Rare' || g.rarity === 'Epic' || g.rarity === 'Legendary');
+  const eligibleGuns = GUNS.filter(g => g.ranged && g.rarity !== 'Common' && g.rarity !== 'Starter');
   const weapon = eligibleGuns[randInt(0, eligibleGuns.length-1)];
   
   bots.push({
@@ -1554,7 +1619,7 @@ function renderInventory(){
   if(shieldsEl){
     const equippedShieldRow=document.createElement('div'); equippedShieldRow.className='inventory-empty'; equippedShieldRow.textContent='Equipped: '+(equippedShield?equippedShield.name+' ('+equippedShield.reduction+'% reduction)':'None'); shieldsEl.appendChild(equippedShieldRow);
     for(const item of inventory.shields){const sh=SHIELDS.find(x=>x.id===item.id);if(!sh)continue;shieldsEl.appendChild(makeInventoryCard('🛡️',sh.name,sh.reduction+'% damage reduction'+(sh.reflect?' · Reflects 50%':'')+(sh.poison?' · Poison 5/sec for 4 sec':''),item.count,'EQUIP',()=>equipStoredShield(sh.id)));}
-    if(!inventory.shields.length){const empty=document.createElement('div');empty.className='inventory-empty';empty.textContent='No stored shields. Craft one at a Work Bench.';shieldsEl.appendChild(empty);}
+    if(!inventory.shields.length){const empty=document.createElement('div');empty.className='inventory-empty';empty.textContent='No stored shields. Craft one at a Weapon Smith.';shieldsEl.appendChild(empty);}
   }
   const summary=document.getElementById('inventorySummary');
   if(summary) summary.textContent=`${getInventoryTotal()} stored items · Equipped weapon: ${player.weapon.name} · Shield: ${equippedShield?.name||'None'}`;
@@ -1673,6 +1738,7 @@ document.addEventListener('keydown', e=>{
     if(e.key==='5'){ buildKind='heal_beacon'; updateBuildBarUI(); }
     if(e.key==='6'){ buildKind='weapon_smith'; updateBuildBarUI(); }
     if(e.key==='7'){ buildKind='work_bench'; updateBuildBarUI(); }
+    if(e.key==='8'){ buildKind='cauldron'; updateBuildBarUI(); }
   }
 }, true);
 
@@ -1767,9 +1833,9 @@ function showPrompt(message, ms=1200){
   promptTimer = setTimeout(() => { prompt.style.display='none'; promptTimer=null; }, Math.max(0, Number(ms)||0));
 }
 function updateBuildBarUI(){
-  for(let i=1; i<=7; i++){
+  for(let i=1; i<=8; i++){
     const el = document.getElementById('opt'+i);
-    if(el) el.className = 'opt' + ((buildKind==='wood'&&i===1)||(buildKind==='stone'&&i===2)||(buildKind==='turret'&&i===3)||(buildKind==='spike'&&i===4)||(buildKind==='heal_beacon'&&i===5)||(buildKind==='weapon_smith'&&i===6)||(buildKind==='work_bench'&&i===7) ? ' active':'');
+    if(el) el.className = 'opt' + ((buildKind==='wood'&&i===1)||(buildKind==='stone'&&i===2)||(buildKind==='turret'&&i===3)||(buildKind==='spike'&&i===4)||(buildKind==='heal_beacon'&&i===5)||(buildKind==='weapon_smith'&&i===6)||(buildKind==='cauldron'&&i===8)||(buildKind==='work_bench'&&i===7) ? ' active':'');
   }
 }
 
@@ -1781,9 +1847,10 @@ function bindBuildBarButtons(){
     4: 'spike',
     5: 'heal_beacon',
     6: 'weapon_smith',
-    7: 'work_bench'
+    7: 'work_bench',
+    8: 'cauldron'
   };
-  for(let i=1; i<=7; i++){
+  for(let i=1; i<=8; i++){
     const el = document.getElementById('opt'+i);
     if(!el) continue;
     const kind = buildMap[i];
@@ -1836,11 +1903,16 @@ window.buyUpgrade = function(key){
 };
 
 function renderCraftingList(){
-  const container = document.getElementById('craftingList');
+  renderWeaponList('craftingList', false);
+  renderWeaponList('gunList', true);
+  renderShieldCraftingList();
+}
+function renderWeaponList(listId, ranged){
+  const container = document.getElementById(listId);
   if(!container) return;
   container.innerHTML = '';
-  for(let i=1; i<GUNS.length; i++){
-    const g = GUNS[i];
+  const order=['Common','Rare','Epic','Legendary'];
+  for(const g of GUNS.filter(x=>x.id!=='knife' && !!x.ranged===ranged).sort((a,b)=>order.indexOf(a.rarity)-order.indexOf(b.rarity))){
     const c = g.cost || {};
     const parts = [];
     let canAfford = true;
@@ -1893,9 +1965,9 @@ function renderShieldCraftingList(){
   const card=document.createElement('div');card.className='grid-card';const info=document.createElement('div');const name=document.createElement('b');name.textContent='🛡️ '+sh.name;name.style.color=sh.color;const detail=document.createElement('div');detail.style.cssText='font-size:11px;color:#aaa;margin-top:5px';detail.textContent=sh.reduction+'% damage reduction'+(sh.reflect?' · reflects 50% of damage':'')+(sh.poison?' · deals 5 poison damage each second for 4 seconds':'');const cost=document.createElement('div');cost.style.cssText='font-size:11px;color:var(--ink-dim);margin-top:4px';cost.textContent='Cost: '+parts.join(', ');info.append(name,detail,cost);const actions=document.createElement('div');actions.className='craft-action-row';const equip=document.createElement('button');equip.className='btn-action';equip.textContent='CRAFT & EQUIP';equip.disabled=!can;equip.onclick=()=>craftShield(sh.id,'equip');const store=document.createElement('button');store.className='btn-action';store.textContent='CRAFT & STORE';store.disabled=!can;store.onclick=()=>craftShield(sh.id,'store');actions.append(equip,store);card.append(info,actions);container.append(card);
  }
 }
-function craftShield(id,mode='equip'){const sh=SHIELDS.find(x=>x.id===id);if(!sh)return;const c=sh.cost||{};if((c.wood&&player.wood<c.wood)||(c.stone&&player.stone<c.stone)||(c.kills&&player.kills<c.kills)){showPrompt('Not enough resources.',1000);return;}player.wood-=c.wood||0;player.stone-=c.stone||0;player.kills-=c.kills||0;if(mode==='store'){addInventoryStack('shield',id,1);showPrompt(sh.name+' stored.',1200);}else{if(equippedShield)addInventoryStack('shield',equippedShield.id,1);equippedShield=sh;showPrompt('EQUIPPED '+sh.name,1200);}saveInventoryProgress();renderInventory();renderShieldCraftingList();syncHUD();}
+function craftShield(id,mode='equip'){const sh=SHIELDS.find(x=>x.id===id);if(!sh)return;const c=sh.cost||{};if((c.wood&&player.wood<c.wood)||(c.stone&&player.stone<c.stone)||(c.kills&&player.kills<c.kills)){showPrompt('Not enough resources.',1000);return;}player.wood-=c.wood||0;player.stone-=c.stone||0;player.kills-=c.kills||0;if(mode==='store'){addInventoryStack('shield',id,1);showPrompt(sh.name+' stored.',1200);}else{if(equippedShield)addInventoryStack('shield',equippedShield.id,1);equippedShield=sh;showPrompt('EQUIPPED '+sh.name,1200);}saveInventoryProgress();renderInventory();renderCraftingList();syncHUD();}
 function equipStoredShield(id){const idx=inventory.shields.findIndex(x=>x.id===id);if(idx<0)return;const item=inventory.shields[idx];if(equippedShield)addInventoryStack('shield',equippedShield.id,1);equippedShield=SHIELDS.find(x=>x.id===id)||null;removeInventoryStack('shield',id,1);saveInventoryProgress();renderInventory();syncHUD();showPrompt('Equipped '+(equippedShield?.name||'shield'),1200);}
-function toggleShieldCraftingModal(){shieldCraftModalOpen=!shieldCraftModalOpen;const el=document.getElementById('shieldCraftModal');if(el)el.style.display=shieldCraftModalOpen?'flex':'none';if(shieldCraftModalOpen)renderShieldCraftingList();}
+function toggleShieldCraftingModal(){shieldCraftModalOpen=!shieldCraftModalOpen;const el=document.getElementById('shieldCraftModal');if(el)el.style.display=shieldCraftModalOpen?'flex':'none';if(shieldCraftModalOpen)renderCraftingList();}
 window.toggleShieldCraftingModal=toggleShieldCraftingModal;
 
 /* ============================= UPDATE LOOPS ============================= */
@@ -1908,7 +1980,7 @@ function tryInteract(){
   let nearestSmithD = 125;
   const allBuilds = [...walls, ...palmonNetwork.remoteBuilds.values()];
   for(const build of allBuilds){
-    if(!build || (build.kind !== 'weapon_smith' && build.kind !== 'work_bench')) continue;
+    if(!build || (build.kind !== 'weapon_smith' && build.kind !== 'work_bench' && build.kind !== 'cauldron')) continue;
     const d = dist(player.x, player.y, build.x, build.y);
     if(d < nearestSmithD){
       nearestSmith = build;
@@ -1921,7 +1993,8 @@ function tryInteract(){
     const owner = ownerId != null ? palmonNetwork.knownPlayers.get(String(ownerId)) : null;
     const isOwn = nearestSmith.ownedByYou === true || String(ownerId) === String(palmonNetwork.id) || ownerId === 'player' || ownerId === 'local';
     const ownerLabel = isOwn ? 'your' : ((owner && owner.name) ? owner.name + "'s" : "another player's");
-    if(nearestSmith.kind==='work_bench'){showPrompt('USING '+ownerLabel.toUpperCase()+' WORK BENCH',1100);toggleShieldCraftingModal();}
+    if(nearestSmith.kind==='cauldron'){toggleCauldron();}
+    else if(nearestSmith.kind==='work_bench'){showPrompt('USING '+ownerLabel.toUpperCase()+' GUN SMITH',1100);toggleShieldCraftingModal();}
     else {showPrompt('USING ' + ownerLabel.toUpperCase() + ' WEAPON SMITH', 1100);toggleCraftingModal();}
     return;
   }
@@ -1977,7 +2050,9 @@ function tryPlaceWall(){
   else if(buildKind==='heal_beacon'){ c_w=25; c_s=25; hp=200; }
   else if(buildKind==='weapon_smith'){ c_w=50; c_s=50; hp=300; radius=25; }
   else if(buildKind==='work_bench'){ c_w=40; c_s=35; hp=280; radius=24; }
+  else if(buildKind==='cauldron'){ c_w=45; c_s=30; hp=240; radius=23; }
 
+  if(buildKind==='turret' && countPlayerTurrets()>=MAX_TURRETS){ showPrompt('Turret limit reached ('+MAX_TURRETS+')', 1400); return; }
   if(player.wood < c_w || player.stone < c_s){ showPrompt('Not enough resources.', 1000); return; }
   player.wood -= c_w; player.stone -= c_s;
   const localBuild = {id:idCounter++, x:gx, y:gy, hp, maxHp:hp, kind:buildKind, radius, attackCd:0, ownerId:'local'};
@@ -2133,6 +2208,10 @@ function playerSwing(){
       if(isEnemyNetworkPlayer(remote) && d <= (w.reach||80) && d < bestD){ best = {...remote, remotePlayer:true}; bestD = d; }
     }
     if(best) damageCombatTarget(best, baseDmg, 'ally');
+    if(w.cleave){
+      const inArc=o=>dist(player.x,player.y,o.x,o.y)<=w.reach && Math.cos(Math.atan2(o.y-player.y,o.x-player.x)-ang)>0.3;
+      for(const o of [...enemySoldiersForPlayer(true),...bots]) if(o.id!==best?.id && inArc(o)) damageCombatTarget(o, baseDmg*0.6, 'ally');
+    }
     return;
   }
 
@@ -2258,8 +2337,9 @@ function updateBots(dt){
   bots = bots.filter(b => b.hp > 0);
 }
 
+const MAX_TURRETS = 16;
 function countPlayerTurrets(){
-  return walls.filter(w=>w.kind==='turret' && w.ownerId==='player' && !w.dead).length;
+  return walls.filter(w=>w.kind==='turret' && (w.ownerId==='player'||w.ownerId==='local') && !w.dead).length;
 }
 function chooseFarmTarget(s){
   const available = resources.filter(r => !r.dead && r.hp > 0);
@@ -2298,7 +2378,7 @@ function broadcastLocalBuild(build){
 }
 function engineerBuildTurret(s){
   if(s.ownerId!=='player' || !s.type.engineer) return;
-  if(countPlayerTurrets()>=3) return;
+  if(countPlayerTurrets()>=MAX_TURRETS) return;
   if(player.wood<20 || player.stone<15) return;
   const ang=Math.random()*Math.PI*2;
   const gx=Math.round((s.x+Math.cos(ang)*80)/WALL_CELL)*WALL_CELL;
@@ -2764,8 +2844,6 @@ function updateGameLogic(dt){
   }
 
   if(isEnemyAuthority()){ soldierSpawnT-=dt*1000; if(soldierSpawnT<=0){ spawnSoldier(); soldierSpawnT=rand(2000,4000); } }
-  treeSpawnT-=dt*1000; if(treeSpawnT<=0){ spawnResource('tree'); treeSpawnT=rand(3000,5000); }
-  rockSpawnT-=dt*1000; if(rockSpawnT<=0){ spawnResource('rock'); rockSpawnT=rand(4000,6000); }
   crateSpawnT-=dt*1000; if(crateSpawnT<=0){ spawnSupplyCrate(); crateSpawnT=rand(40000,60000); }
   if(isEnemyAuthority()){ botSpawnT-=dt*1000; if(botSpawnT<=0){ spawnBot(); botSpawnT=rand(15000,30000); } }
 }
@@ -3431,6 +3509,7 @@ function connectPalmonNetwork(){
       setEnemyAuthority(message.authorityId);
       applySharedEnemyState(message.enemyState);
     }
+    if(message.type === 'snapshot' && Array.isArray(message.gone)) removeGone(message.gone);
     if(message.type === 'enemyState'){
       if(!isEnemyAuthority()) applySharedEnemyState(message.enemyState);
     }
@@ -3936,6 +4015,397 @@ async function makeVoicePeer(id){if(voicePeers.has(id))return voicePeers.get(id)
 async function makeVoiceOffer(id){if(!localVoiceStream||String(palmonNetwork.id)>=String(id)||voicePeers.has(String(id)))return;try{const pc=await makeVoicePeer(id);const offer=await pc.createOffer();await pc.setLocalDescription(offer);sendPalmonMessage({type:'voiceSignal',targetId:id,signal:{description:pc.localDescription}});}catch(err){console.warn('Voice offer failed',err);}}
 async function handleVoiceSignal(message){if(!localVoiceStream){pendingVoiceSignals.push(message);return;}const id=String(message.fromId||'');if(!id)return;try{const pc=await makeVoicePeer(id),sig=message.signal||{};if(sig.description){await pc.setRemoteDescription(sig.description);if(sig.description.type==='offer'){const answer=await pc.createAnswer();await pc.setLocalDescription(answer);sendPalmonMessage({type:'voiceSignal',targetId:id,signal:{description:pc.localDescription}});}}else if(sig.candidate){await pc.addIceCandidate(sig.candidate);}}catch(err){console.warn('Voice signal error',err);}}
 document.getElementById('voiceToggle')?.addEventListener('click',()=>localVoiceStream?stopPalmonVoice():startPalmonVoice());
+
+
+/* ===== Visual overhaul: shield models, shield bash, scenery ===== */
+function shieldModel(g,id,s){
+  g.save(); g.scale(s,s); g.lineJoin='round';
+  const path=pts=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();};
+  const paint=(fill,line='#17130d',w=2)=>{g.fillStyle=fill;g.fill();g.strokeStyle=line;g.lineWidth=w;g.stroke();};
+  const disc=(x,y,r,f,l,w)=>{g.beginPath();g.arc(x,y,r,0,Math.PI*2);paint(f,l,w);};
+  const metal=(a,b)=>{const m=g.createLinearGradient(-14,-14,14,14);m.addColorStop(0,a);m.addColorStop(1,b);return m;};
+  if(id==='shield_wood'){
+    disc(0,0,15,'#a8743f','#4a2c14',3);
+    g.strokeStyle='#6d4522';g.lineWidth=1.2;
+    for(const x of [-7,0,7]){g.beginPath();g.moveTo(x,-13);g.lineTo(x,13);g.stroke();}
+    disc(0,0,4.5,metal('#d7dbe0','#656c75'));
+  } else if(id==='shield_iron'){
+    path([[-13,-14],[13,-14],[12,3],[0,18],[-12,3]]);paint(metal('#e5e9ee','#626b76'),'#2c3138',2.5);
+    g.fillStyle='#4b535e';g.fillRect(-2,-11,4,24);g.fillRect(-9,-5,18,4);
+    for(const x of [-9,9]) disc(x,-10,1.6,'#f4f6f8','#333',1);
+  } else if(id==='shield_spike'){
+    for(let i=0;i<8;i++){g.save();g.rotate(i*Math.PI/4);path([[-4,-12],[0,-22],[4,-12]]);paint('#ddd6fe','#4c1d95',1.5);g.restore();}
+    disc(0,0,14,metal('#a78bfa','#4c1d95'),'#2e1065',2.5);disc(0,0,5,'#ede9fe','#2e1065');
+  } else if(id==='shield_poison'){
+    path([[0,-17],[15,-8],[13,10],[0,18],[-13,10],[-15,-8]]);paint(metal('#86e487','#1f6b34'),'#0f3d1d',2.5);
+    g.beginPath();g.moveTo(0,-9);g.bezierCurveTo(10,3,7,10,0,10);g.bezierCurveTo(-7,10,-10,3,0,-9);paint('#d9ff66','#245c14',1.5);
+    disc(-3,3,1.5,'#245c14','#245c14',1);disc(3,3,1.5,'#245c14','#245c14',1);
+  } else {
+    path([[-15,-17],[-6,-13],[0,-20],[6,-13],[15,-17],[14,9],[0,21],[-14,9]]);paint(metal('#fde68a','#b45309'),'#5c2c05',3);
+    path([[-9,-9],[9,-9],[8,7],[0,14],[-8,7]]);paint('#7c2d12','#fbbf24',1.5);
+    path([[0,-7],[6,1],[0,10],[-6,1]]);paint('#67e8f9','#ecfeff',1);
+  }
+  g.restore();
+}
+let bashReadyAt=0, bashFxAt=-1e9, blockFxAt=-1e9;
+const drawPlayerBase=drawPlayer;
+drawPlayer=function(){
+  drawPlayerBase();
+  if(!player.alive) return;
+  const now=performance.now(), sx=player.x-camera.x, sy=player.y-camera.y;
+  if(equippedShield){
+    const bash=Math.max(0,1-(now-bashFxAt)/220), hit=Math.max(0,1-(now-blockFxAt)/180);
+    const a=player.angle-0.85*(1-bash), d=23+bash*22-hit*5;
+    ctx.save();ctx.translate(sx+Math.cos(a)*d,sy+Math.sin(a)*d);ctx.rotate(a+Math.PI/2);
+    if(hit){ctx.shadowColor='#fff';ctx.shadowBlur=18*hit;}
+    shieldModel(ctx,equippedShield.id,0.9+bash*0.4);ctx.restore();
+  }
+  const t=(now-bashFxAt)/300;
+  if(t<1){ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle=equippedShield?.color||'#fff';ctx.lineWidth=8*(1-t)+1;
+    ctx.beginPath();ctx.arc(sx,sy,30+90*t,0,Math.PI*2);ctx.stroke();ctx.restore();}
+};
+const damagePlayerBase=damagePlayer;
+damagePlayer=function(...args){ if(equippedShield) blockFxAt=performance.now(); return damagePlayerBase(...args); };
+
+function shieldBash(){
+  const now=performance.now();
+  if(!started||!player.alive||now<bashReadyAt) return;
+  if(!equippedShield){showPrompt('Equip a shield to bash');return;}
+  bashReadyAt=now+5000; bashFxAt=now; addScreenshake(7);
+  const dmg=10+equippedShield.reduction*0.6, near=o=>dist(player.x,player.y,o.x,o.y)<=120;
+  const targets=[...enemySoldiersForPlayer(true),...bots].filter(near);
+  for(const r of palmonNetwork.remotePlayers.values()) if(isEnemyNetworkPlayer(r)&&near(r)) targets.push({...r,remotePlayer:true});
+  for(const o of targets){
+    if(!o.remotePlayer&&isEnemyAuthority()){const a=Math.atan2(o.y-player.y,o.x-player.x);o.x=clamp(o.x+Math.cos(a)*55,20,WORLD_W-20);o.y=clamp(o.y+Math.sin(a)*55,20,WORLD_H-20);}
+    damageCombatTarget(o,dmg,'ally');
+  }
+  projectiles=projectiles.filter(p=>p.side==='ally'||!near(p));
+  spawnParticles(player.x,player.y,24,equippedShield.color,220,400,4,true);
+}
+const bashBtn=document.createElement('button');
+bashBtn.style.cssText='position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;padding:8px 16px;border-radius:20px;border:2px solid #f2c14e;background:#1c2418;color:#fff;font:bold 13px monospace;display:none';
+bashBtn.addEventListener('click',()=>{shieldBash();bashBtn.blur();});
+document.body.appendChild(bashBtn);
+document.addEventListener('keydown',e=>{
+  if(e.target?.matches?.('input,textarea,select')||e.repeat||inventoryModalOpen||potionChoiceOpen) return;
+  if(e.code==='KeyQ') shieldBash();
+});
+setInterval(()=>{
+  bashBtn.style.display=(started&&player.alive&&equippedShield)?'block':'none';
+  const left=Math.ceil((bashReadyAt-performance.now())/1000);
+  bashBtn.textContent=left>0?'Bash '+left+'s':'Shield bash (Q)';
+},200);
+
+/* Phones: start with chat folded away, keep Bash above the action buttons */
+if(matchMedia('(pointer: coarse), (max-width: 700px)').matches){
+  setTimeout(()=>document.getElementById('chatMinimize')?.click(),0);
+  Object.assign(bashBtn.style,{left:'auto',right:'10px',transform:'none',bottom:'calc(172px + env(safe-area-inset-bottom,0px))'});
+}
+
+/* Shield pictures at the Weapon Smith */
+const craftListBase=renderShieldCraftingList;
+renderShieldCraftingList=function(){
+  craftListBase();
+  document.querySelectorAll('#shieldCraftingList .grid-card').forEach((card,i)=>{
+    const c=document.createElement('canvas');c.width=c.height=64;
+    const g=c.getContext('2d');g.translate(32,32);shieldModel(g,SHIELDS[i].id,1.35);
+    card.prepend(c);
+  });
+};
+
+/* Richer trees and rocks */
+drawResource=function(r){
+  const sx=r.x-camera.x, sy=r.y-camera.y, R=r.radius;
+  if(sx<-60||sx>canvas.width+60||sy<-70||sy>canvas.height+70) return;
+  const blob=(x,y,rad,f)=>{ctx.fillStyle=f;ctx.beginPath();ctx.arc(sx+x,sy+y,rad,0,Math.PI*2);ctx.fill();};
+  ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.ellipse(sx+9,sy+16,R*1.1,R*0.45,0,0,Math.PI*2);ctx.fill();
+  if(r.kind==='tree'){
+    const snow=currentMap.id==='snow', c=snow?['#3f6b5c','#6f9a8c','#e8f4f8']:currentMap.id==='volcano'?['#3b2a24','#5a3d30','#c2572b']:['#2c5a2c','#47823a','#8fc25c'];
+    const sway=Math.sin(performance.now()/900+r.x)*1.5;
+    ctx.fillStyle='#6d4325';ctx.fillRect(sx-5,sy-4,10,23);
+    for(const [x,y,k] of [[-11,-6,.68],[11,-7,.68],[0,-21,.82]]) blob(x+sway,y,R*k,c[0]);
+    for(const [x,y,k] of [[-12,-10,.5],[9,-12,.5],[-2,-25,.6]]) blob(x+sway,y,R*k,c[1]);
+    blob(-7+sway,-29,R*0.26,c[2]);
+  } else {
+    const poly=(pts,f)=>{ctx.fillStyle=f;ctx.beginPath();pts.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](sx+p[0]*R,sy+p[1]*R));ctx.closePath();ctx.fill();};
+    poly([[-1,.4],[-.6,-.7],[.1,-1],[.9,-.4],[1,.5],[0,.8]],'#69727a');
+    poly([[-.6,-.7],[.1,-1],[.3,-.2],[-.4,0]],'#c0c7cc');
+    poly([[.1,-1],[.9,-.4],[.3,-.2]],'#99a2a9');
+  }
+  if(r.hp<r.maxHp) drawHealthBar(sx,sy-R-22,r.hp,r.maxHp,34);
+};
+
+/* Soft shadows under soldiers, darker screen edges */
+const soldierBase=drawSoldierBase;
+drawSoldierBase=function(x,y,radius,...rest){
+  ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.ellipse(x-camera.x+5,y-camera.y+radius*0.7,radius,radius*0.5,0,0,Math.PI*2);ctx.fill();
+  soldierBase(x,y,radius,...rest);
+};
+const backgroundBase=drawBackground, renderBase=render;
+render=function(){
+  renderBase();
+  const w=canvas.width,h=canvas.height,v=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*0.35,w/2,h/2,Math.hypot(w,h)/2);
+  v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,0.42)');
+  ctx.fillStyle=v;ctx.fillRect(0,0,w,h);
+};
+
+
+/* ===== Build models ===== */
+function buildModel(b,sx,sy,aim){
+  const R=b.radius||22, t=performance.now();
+  const circ=(x,y,r,f,l)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=f;ctx.fill();if(l){ctx.strokeStyle=l;ctx.lineWidth=2;ctx.stroke();}};
+  const box=(x,y,w,h,f,l)=>{ctx.fillStyle=f;ctx.fillRect(x,y,w,h);if(l){ctx.strokeStyle=l;ctx.lineWidth=1.5;ctx.strokeRect(x,y,w,h);}};
+  ctx.save();ctx.translate(sx,sy);
+  ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.ellipse(6,R*0.7,R*1.1,R*0.55,0,0,Math.PI*2);ctx.fill();
+  if(b.kind==='cauldron'){
+    for(const a of [-14,0,14]) box(a-3,R-10,6,14,'#6d4325');
+    circ(Math.sin(t/90)*3,R-4,6+Math.sin(t/110)*2,'#ff8a2a');
+    circ(0,0,R,'#2b2f36','#0f1114');circ(0,-4,R-6,'#3ddc84','#8b949e');
+    for(let i=0;i<4;i++){const k=((t/900)+i*0.25)%1;circ(Math.sin(i*2.4)*10,-4-k*26,2+i%2*2,'rgba(157,255,202,'+(1-k)+')');}
+  } else if(b.kind==='wood'){
+    for(let i=0;i<4;i++){const x=-22+i*11;box(x,-18,11,38,i%2?'#8a5a2f':'#9c6a39','#4d3013');circ(x+5.5,-18,5.5,'#c79a62','#4d3013');}
+    box(-23,-6,46,5,'#5c3a1c');box(-23,9,46,5,'#5c3a1c');
+  } else if(b.kind==='stone'){
+    box(-23,-22,46,44,'#4a4f54');
+    for(let row=0;row<4;row++)for(let i=0;i<3;i++){const x=-22+i*16-(row%2)*8,a=Math.max(x,-22),w=Math.min(x+15,23)-a;if(w>2)box(a,-21+row*11,w,9,row%2?'#8d949b':'#9ea6ad');}
+    for(const x of [-23,-6,11]) box(x,-28,12,8,'#aeb5bb','#4a4f54');
+  } else if(b.kind==='turret'){
+    circ(0,0,R+2,'#5c6168','#2b2f33');
+    for(let i=0;i<6;i++)circ(Math.cos(i*1.047)*R*0.82,Math.sin(i*1.047)*R*0.82,2,'#d5d9dd');
+    ctx.rotate(aim);box(4,-8,24,5,'#2b2f33','#111');box(4,3,24,5,'#2b2f33','#111');
+    circ(0,0,12,'#d6ac2c','#6b520f');box(-9,-5,8,10,'#7a5f13');circ(4,0,3,'#ff4d4d');
+  } else if(b.kind==='spike'){
+    circ(0,0,R,'#4a3f34','#2a221b');
+    for(let i=0;i<9;i++){const a=i*Math.PI*2/8,d=i===8?0:14;ctx.save();ctx.translate(Math.cos(a)*d,Math.sin(a)*d);ctx.fillStyle='#d9dde1';ctx.beginPath();ctx.moveTo(-5,4);ctx.lineTo(0,-13);ctx.lineTo(5,4);ctx.fill();ctx.fillStyle='#7b838b';ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(5,4);ctx.lineTo(0,4);ctx.fill();ctx.restore();}
+  } else if(b.kind==='heal_beacon'){
+    const k=(t%1600)/1600;ctx.strokeStyle='rgba(95,191,108,'+(1-k)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,R+k*30,0,Math.PI*2);ctx.stroke();
+    circ(0,4,R,'#6b7278','#3a3f44');circ(0,0,R-7,'#1e4d2b','#5fbf6c');
+    const y=-8+Math.sin(t/350)*3;box(-4,y-11,8,22,'#9dffb0','#1e4d2b');box(-11,y-4,22,8,'#9dffb0');
+  } else {
+    const smith=b.kind==='weapon_smith', c=smith?'#f59e0b':'#5b8d9a';
+    box(-R,-R+6,R*2,R*2-8,'#7b5030','#3d2616');
+    box(-R-4,-R-6,R*2+8,14,c,'#222');
+    for(let x=-R;x<R;x+=12) box(x,-R-6,6,14,'rgba(255,255,255,0.22)');
+    if(smith){box(-13,1,26,7,'#b8c0c8','#222');box(-6,8,12,7,'#69727a');box(-11,13,22,4,'#444');circ(16,-2,4+Math.sin(t/120),'#ff8a2a');}
+    else{box(-18,0,36,12,'#c79a62','#4d3013');ctx.save();ctx.translate(-20,4);ctx.scale(0.75,0.75);gunModel('ar','#5b8d9a');ctx.restore();}
+    ctx.fillStyle='#fff';ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.fillText(smith?'WEAPONS':'GUNS',0,R+14);
+  }
+  ctx.restore();
+}
+drawWall=function(w){
+  const sx=w.x-camera.x, sy=w.y-camera.y;
+  if(sx<-60||sx>canvas.width+60||sy<-60||sy>canvas.height+60) return;
+  if(w.kind==='turret'){const tg=findPlayerTurretTarget(w);if(tg)w.aim=Math.atan2(tg.y-w.y,tg.x-w.x);}
+  buildModel(w,sx,sy,w.aim??-Math.PI/2);
+  if(w.hp<w.maxHp) drawHealthBar(sx,sy-(w.radius||22)-14,w.hp,w.maxHp,30);
+};
+drawRemoteBuild=function(b){
+  const sx=b.x-camera.x, sy=b.y-camera.y, R=b.radius||22;
+  if(sx<-80||sx>canvas.width+80||sy<-80||sy>canvas.height+80) return;
+  buildModel(b,sx,sy,-Math.PI/2);
+  if(typeof b.hp==='number'&&typeof b.maxHp==='number') drawHealthBar(sx,sy-R-14,b.hp,b.maxHp,30);
+  ctx.fillStyle='rgba(255,255,255,.75)';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText('PLAYER BUILD',sx,sy+R+26);
+};
+
+/* Melee weapon models in hand */
+const drawPlayerMelee=drawPlayer;
+drawPlayer=function(){
+  drawPlayerMelee();
+  const w=player.weapon;
+  if(!player.alive||w.ranged||performance.now()<player.shadowUntil) return;
+  const shape={dagger:[[16,-3],[30,-3],[37,0],[30,3],[16,3]],sword:[[18,-4],[46,-4],[55,0],[46,4],[18,4]],
+    axe:[[34,-2],[38,-15],[50,-10],[50,10],[38,15],[34,2]],hammer:[[36,-12],[50,-12],[50,12],[36,12]],
+    scythe:[[44,0],[50,-3],[46,-24],[30,-30],[42,-18]],spear:[[46,-6],[62,0],[46,6]]}[w.type];
+  if(!shape) return;
+  ctx.save();ctx.translate(player.x-camera.x,player.y-camera.y);ctx.rotate(player.angle+0.55);
+  ctx.fillStyle='#6d4325';ctx.fillRect(8,-2.5,w.type==='sword'||w.type==='dagger'?10:40,5);
+  if(w.type==='sword'||w.type==='dagger'){ctx.fillStyle='#d6ac2c';ctx.fillRect(16,-8,4,16);}
+  ctx.beginPath();shape.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p[0],p[1]));ctx.closePath();
+  ctx.fillStyle='#dfe4ea';ctx.fill();ctx.strokeStyle=w.color;ctx.lineWidth=2.5;ctx.stroke();ctx.restore();
+};
+
+
+/* ===== Shared harvesting ===== */
+let knownRes=new Set(), knownSeed=null;
+const resKey=r=>r.x+','+r.y;
+function removeGone(keys){
+  const g=new Set(keys); resources=resources.filter(r=>!g.has(resKey(r)));
+  for(const k of g) knownRes.delete(k);
+}
+setInterval(()=>{
+  if(!started) return;
+  const now=new Set(resources.filter(r=>r.hp>0).map(resKey));
+  if(knownSeed===mapSeed) for(const k of knownRes) if(!now.has(k)) sendPalmonMessage({type:'resourceGone',mapSeed,key:k});
+  knownRes=now; knownSeed=mapSeed;
+},250);
+
+/* ===== Soldier and gun models ===== */
+function gunModel(type,color){
+  const b=(x,y,w,h,f)=>{ctx.fillStyle=f;ctx.fillRect(x,y,w,h);};
+  const d='#23272e', m='#8b949e';
+  if(type==='pistol'){b(10,-3,16,6,d);b(12,-3,12,2,color);}
+  else if(type==='smg'){b(8,-4,22,8,d);b(30,-2,7,4,m);b(16,3,5,10,m);b(12,-4,14,2,color);}
+  else if(type==='shotgun'){b(6,-4,10,8,'#7b5030');b(16,-5,26,4,d);b(16,1,26,4,d);b(24,-6,8,12,'#7b5030');b(16,-1,8,2,color);}
+  else if(type==='sniper'||type==='railgun'){b(4,-4,14,8,'#5c3a1c');b(18,-3,20,6,d);b(38,-1.5,20,3,m);b(18,-9,14,4,'#111');b(30,-9,3,4,color);
+    if(type==='railgun')for(let x=38;x<58;x+=6)b(x,-5,3,10,color);}
+  else if(type==='minigun'){b(6,-8,18,16,d);for(const y of [-7,-2,3])b(24,y,26,4,m);b(44,-8,4,16,color);}
+  else if(type==='rocket'){b(2,-7,40,14,'#4b5a3a');b(40,-9,6,18,d);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(46,-6);ctx.lineTo(56,0);ctx.lineTo(46,6);ctx.fill();}
+  else {b(4,-4,12,8,'#5c3a1c');b(16,-5,18,10,d);b(34,-2,14,4,m);b(21,4,6,9,m);b(18,-5,14,2,color);}
+}
+drawSoldierBase=function(x,y,radius,angle,color,accent,state,isLegendary,name){
+  const sx=x-camera.x, sy=y-camera.y; if(sx<-70||sx>canvas.width+70||sy<-70||sy>canvas.height+70) return;
+  const n=String(name||''), R=radius;
+  const oval=(px,py,rx,ry,f,line)=>{ctx.beginPath();ctx.ellipse(px,py,rx,ry,0,0,Math.PI*2);ctx.fillStyle=f;ctx.fill();if(line){ctx.strokeStyle=line;ctx.lineWidth=2.5;ctx.stroke();}};
+  ctx.save();ctx.translate(sx,sy);
+  oval(5,R*0.6,R,R*0.55,'rgba(0,0,0,0.28)');
+  oval(0,0,R+3,R+3,'rgba(0,0,0,0.12)',state==='tamed'?'#5fbf6c':state==='hostile'?'#ff3b3b':'#ffffff');
+  if(isLegendary) oval(0,0,R+8,R+8,'rgba(255,255,255,0.08)',color);
+  ctx.rotate(angle);
+  const step=Math.sin(performance.now()/130+x*0.05+y*0.05)*3;
+  oval(step,-8,6,4,'#2a241c');oval(-step,8,6,4,'#2a241c');
+  oval(-10,0,6,10,accent,'#14110d');                       // pack
+  oval(0,0,10,R-1,color,'#14110d');                        // torso
+  oval(1,-R+4,6,5,accent,'#14110d');oval(1,R-4,6,5,accent,'#14110d'); // shoulders
+  const gun=/Sniper/.test(n)?'sniper':/Rocket|Demolition/.test(n)?'rocket':/Heavy/.test(n)?'minigun':/Stealth/.test(n)?'pistol':/Scout/.test(n)?'smg':'ar';
+  ctx.save();ctx.translate(-2,6);ctx.scale(0.75,0.75);gunModel(gun,color);ctx.restore();
+  oval(12,6,3.5,3.5,'#d9a577');
+  oval(1,0,8,8,/Engineer/.test(n)?'#ffd21f':color,'#14110d');   // helmet
+  ctx.fillStyle='#10151c';ctx.fillRect(5,-5,3,10);
+  if(/Medic/.test(n)){ctx.fillStyle='#e03131';ctx.fillRect(-2,-5,4,10);ctx.fillRect(-5,-2,10,4);}
+  if(/Shield/.test(n)) {ctx.translate(14,-10);ctx.rotate(Math.PI/2);shieldModel(ctx,'shield_iron',0.6);}
+  ctx.restore();
+};
+drawRemoteSoldiers=function(){
+  for(const remote of palmonNetwork.remotePlayers.values()) for(const s of (remote.soldiers||[])){
+    const t=SOLDIER_TYPES.find(t=>t.name===s.type)||RECRUIT;
+    drawSoldierBase(s.x,s.y,18,s.angle||0,t.color,t.accent,'tamed',t.rarity==='Legendary',t.name);
+    const sx=s.x-camera.x, sy=s.y-camera.y;
+    drawHealthBar(sx,sy-30,Number(s.hp)||t.hp,Number(s.maxHp)||t.hp,34,'#5fbf6c');
+    ctx.fillStyle=remote.color||'#fff';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText(remote.name+' · '+t.name,sx,sy+32);
+  }
+};
+const drawPlayerGun=drawPlayer;
+drawPlayer=function(){
+  drawPlayerGun();
+  const w=player.weapon;
+  if(!player.alive||!w.ranged||performance.now()<player.shadowUntil) return;
+  ctx.save();ctx.translate(player.x-camera.x,player.y-camera.y);ctx.rotate(player.angle);ctx.translate(2,8);gunModel(w.type,w.color);ctx.restore();
+};
+
+/* ===== Smooth map change: crossfade from the old map ===== */
+const fadeShot=document.createElement('canvas'); let fadeAt=-1e9;
+const applyMapSeedBase=applyMapSeed;
+applyMapSeed=function(...a){
+  if(started){fadeShot.width=canvas.width;fadeShot.height=canvas.height;fadeShot.getContext('2d').drawImage(canvas,0,0);fadeAt=performance.now();}
+  applyMapSeedBase(...a);
+};
+const renderFade=render;
+render=function(){
+  renderFade();
+  const t=(performance.now()-fadeAt)/1400;
+  if(t<1){ctx.save();ctx.globalAlpha=1-t*t*(3-2*t);ctx.drawImage(fadeShot,0,0,canvas.width,canvas.height);ctx.restore();}
+};
+
+
+/* ===== Cauldron: brew potions ===== */
+const BREW={speed:[40,20,0],strength:[90,60,4],shield:[100,80,5],shadow:[150,130,10],regen:[160,140,11],vamp:[170,160,14],overcharge:[300,300,30],nuke:[400,400,45],invuln:[450,500,60]};
+const brewModal=document.createElement('div');brewModal.className='modal-overlay';brewModal.style.zIndex=43;
+brewModal.innerHTML='<div class="modal-box" style="width:750px;"><h2 class="modal-header">CAULDRON</h2><div class="grid-list" style="max-height:58vh;overflow-y:auto;"></div><div style="margin-top:16px;text-align:center;"><button type="button" class="btn-action">CLOSE (C)</button></div></div>';
+document.getElementById('craftingModal').after(brewModal);
+brewModal.querySelector('button.btn-action').addEventListener('click',()=>toggleCauldron());
+function toggleCauldron(){
+  const open=brewModal.style.display!=='flex';
+  brewModal.style.display=open?'flex':'none'; if(open) renderBrew();
+}
+function renderBrew(){
+  const list=brewModal.querySelector('.grid-list');list.textContent='';
+  for(const p of POTIONS){
+    const [w,st,k]=BREW[p.id], can=player.wood>=w&&player.stone>=st&&player.kills>=k;
+    const card=document.createElement('div');card.className='grid-card';
+    const flask=document.createElement('canvas');flask.width=flask.height=48;
+    const g=flask.getContext('2d');g.fillStyle=p.color;g.strokeStyle=p.glow;g.lineWidth=3;
+    g.beginPath();g.arc(24,31,13,0,7);g.fill();g.stroke();g.fillRect(19,9,10,12);g.fillStyle='#a8743f';g.fillRect(18,4,12,7);
+    const info=document.createElement('div');
+    info.innerHTML='<b style="color:'+p.glow+'">'+p.name+'</b><div style="font-size:11px;margin-top:4px">'+p.rarity+' · '+p.desc+'</div><div style="font-size:11px;margin-top:4px">Cost: '+w+' Wood, '+st+' Stone'+(k?', '+k+' Kills':'')+'</div>';
+    const row=document.createElement('div');row.className='craft-action-row';
+    for(const [label,drink] of [['BREW & DRINK',true],['BREW & STORE',false]]){
+      const btn=document.createElement('button');btn.type='button';btn.className='btn-action';btn.textContent=label;btn.disabled=!can;
+      btn.addEventListener('click',()=>{
+        if(player.wood<w||player.stone<st||player.kills<k||!player.alive) return;
+        player.wood-=w;player.stone-=st;player.kills-=k;
+        if(drink) activatePotionEffect(p); else addInventoryStack('potion',p.id,1);
+        showPrompt((drink?'DRANK ':'STORED ')+p.name,1300);saveInventoryProgress();renderInventory();syncHUD();renderBrew();
+      });
+      row.appendChild(btn);
+    }
+    card.append(flask,info,row);list.appendChild(card);
+  }
+}
+
+/* ===== A model for every weapon and gun ===== */
+/* guns: body length, body height, barrel length, barrels, magazine(0 none,1 box,2 curved,3 drum,4 cylinder), scope, body colour, stock length */
+const GUN_LOOK={rpistol:[11,7,8,1,0,0,'#8a5a44',0],wsmg:[18,8,7,1,1,0,'#8a5a2f',0],bshotgun:[14,7,22,2,0,0,'#4b4f56',10],hrifle:[16,6,24,1,0,1,'#6d4325',12],
+icarbine:[20,8,14,1,1,0,'#6b7280',9],burstsmg:[18,9,9,3,2,0,'#2f3b52',5],rshotgun:[18,9,20,2,1,0,'#59616c',10],ssauto:[20,7,20,1,1,1,'#3b4252',11],
+tar:[22,9,16,1,2,1,'#9aa3b2',9],ashotgun:[20,11,16,2,3,0,'#3a3242',8],rflmg:[24,11,20,1,3,0,'#35303f',10],psniper:[20,7,32,1,1,1,'#2d3a2d',13],
+dar:[24,10,18,1,2,1,'#8b1e1e',10],ominigun:[18,16,26,4,3,0,'#17141f',6],tsniper:[22,9,30,2,1,1,'#1e3a5f',12],hrocket:[36,14,8,1,0,1,'#6b1f12',6],
+g_revolver:[11,7,13,1,4,0,'#6b7280',0],g_nail:[14,10,5,3,1,0,'#c9a227',0],g_sawed:[9,8,12,2,0,0,'#5c3a1c',7],g_musket:[12,5,34,1,0,0,'#7b5030',16],
+g_deagle:[16,9,9,1,0,0,'#c0c7cf',0],g_vector:[16,11,6,1,2,0,'#1f2937',4],g_marksman:[18,7,24,1,1,1,'#7c6a48',11],g_bulldog:[24,11,8,1,2,0,'#4b5a3a',7],
+g_saw:[26,10,18,1,4,0,'#4a4f54',10],g_dmr:[22,8,26,1,2,1,'#8a7350',11],g_plasma:[24,11,12,2,4,0,'#4c1d95',7],g_flak:[22,14,12,4,3,0,'#57534e',8],
+g_grenade:[20,9,18,1,4,0,'#3f4d2e',9],g_inferno:[18,10,10,2,3,0,'#7c2d12',3],g_storm:[28,12,20,2,3,1,'#0f3a5c',9],g_rail:[26,8,28,3,0,1,'#312e81',8],g_nova:[30,16,14,2,3,1,'#78350f',6]};
+/* melee: handle length, then head outline measured from the end of the handle */
+const BLADE={knife:[8,'0,-4 14,-3 20,1 0,4'],dagger:[8,'0,-3 16,-3 23,0 16,3 0,3'],m_twinfang:[8,'0,-7 18,-9 8,-3 8,3 18,9 0,7'],m_venom:[8,'0,-3 6,-6 11,-1 16,-5 24,0 14,4 8,1 0,4'],
+sword_iron:[10,'0,-4 28,-4 37,0 28,4 0,4'],katana:[14,'0,-3 20,-5 40,-11 34,-3 18,1 0,3'],greatsword:[14,'0,-8 34,-8 46,0 34,8 0,8'],m_machete:[9,'0,-3 22,-5 30,-6 28,6 0,3'],
+m_cutlass:[9,'0,-3 18,-4 32,-12 33,0 22,6 0,4'],m_claymore:[16,'0,-12 4,-5 36,-5 44,0 36,5 4,5 0,12'],m_sunblade:[12,'0,-6 8,-3 14,-8 20,-4 28,-9 44,0 28,9 20,4 14,8 8,3 0,6'],
+axe_battle:[34,'-6,-2 -2,-16 10,-11 10,11 -2,16 -6,2'],m_hatchet:[22,'-7,-2 -7,-11 5,-13 4,2'],m_halberd:[40,'-10,-2 -6,-15 6,-7 6,-3 22,0 6,3 0,9 -6,2'],m_voidaxe:[34,'-8,0 -16,-18 4,-12 14,-20 12,0 14,20 4,12 -16,18'],
+hammer_war:[34,'-2,-13 13,-13 13,13 -2,13'],m_club:[18,'0,-5 8,-7 11,-13 14,-7 24,-10 22,0 24,10 14,7 11,13 8,7 0,5'],m_mace:[28,'0,-6 3,-13 8,-7 14,-12 13,-3 20,0 13,3 14,12 8,7 3,13 0,6'],m_quake:[36,'-6,-18 14,-15 8,-5 17,0 8,5 14,15 -6,18'],
+scythe:[40,'-4,0 4,-4 2,-24 -20,-32 -5,-20 -5,-2'],spear_wood:[42,'0,-4 14,0 0,4'],spear_stone:[42,'0,-6 8,-7 16,0 8,7 0,6'],spear_iron:[44,'0,-3 4,-7 20,0 4,7 0,3'],
+spear_steel:[46,'0,-9 6,-3 22,0 6,3 0,9 3,0'],spear_titan:[46,'-4,-12 6,-5 26,0 6,5 -4,12 1,0'],m_pike:[54,'0,-3 20,0 0,3'],m_trident:[42,'0,-12 18,-11 5,-7 5,-2 22,0 5,2 5,7 18,11 0,12'],m_dragonlance:[46,'-8,-13 2,-5 14,-8 12,-3 30,0 12,3 14,8 2,5 -8,13']};
+function weaponModel(g,w){
+  const box=(x,y,wd,h,f)=>{g.fillStyle=f;g.fillRect(x,y,wd,h);};
+  if(w.ranged){
+    const [len,h,bl,n,mag,scope,body,stock]=GUN_LOOK[w.id]||[18,8,14,1,1,0,'#4b5563',6];
+    const x=8+stock, end=x+len;
+    if(stock) box(8,-h/2+1,stock+1,h-1,'#5c3a1c');
+    for(let i=0;i<n;i++){const y=(i-(n-1)/2)*(n>3?3.6:4);box(end,y-1.5,bl,3,'#2b2f36');box(end+bl-3,y-2,3,4,w.color);}
+    box(x,-h/2,len,h,body);box(x+2,-h/2+1,len-4,2,w.color);box(x+2,h/2,4,5,'#23272e');
+    g.fillStyle='#23272e';
+    if(mag===1) box(x+len*0.55,h/2,5,9,'#23272e');
+    if(mag===2){g.beginPath();g.moveTo(x+len*0.5,h/2);g.lineTo(x+len*0.5+6,h/2);g.lineTo(x+len*0.5+11,h/2+10);g.lineTo(x+len*0.5+5,h/2+11);g.fill();}
+    if(mag===3){g.beginPath();g.arc(x+len*0.6,h/2+4,6,0,7);g.fill();}
+    if(mag===4) box(x+len*0.4,-h/2-2,9,h+4,'#8b949e');
+    if(scope){box(x+4,-h/2-6,len*0.55,4,'#111');box(x+4+len*0.55-3,-h/2-6,3,4,'#67e8f9');}
+    if(w.explosive||w.big){g.fillStyle=w.color;g.beginPath();g.moveTo(end+bl,-6);g.lineTo(end+bl+9,0);g.lineTo(end+bl,6);g.fill();}
+  } else {
+    const [len,pts]=BLADE[w.id]||BLADE.knife, x=8+len;
+    box(8,-2.5,len,5,w.id.startsWith('spear')||len>20?'#6d4325':'#3b2a1c');
+    if(len<=16) box(x-3,-8,4,16,'#d6ac2c');
+    g.beginPath();pts.split(' ').forEach((q,i)=>{const [a,b]=q.split(',').map(Number);g[i?'lineTo':'moveTo'](x+a,b);});g.closePath();
+    g.fillStyle=w.id==='spear_wood'||w.id==='m_club'?'#a8743f':w.id==='spear_stone'?'#9aa3ad':w.id==='m_voidaxe'?'#3b2a55':w.id==='m_sunblade'?'#ffd166':'#dfe4ea';
+    g.fill();g.strokeStyle=w.color;g.lineWidth=2;g.stroke();
+  }
+}
+drawPlayer=function(){
+  drawPlayerMelee();
+  if(!player.alive||performance.now()<player.shadowUntil) return;
+  const w=player.weapon;
+  ctx.save();ctx.translate(player.x-camera.x,player.y-camera.y);ctx.rotate(player.angle+(w.ranged?0:0.55));
+  if(w.ranged) ctx.translate(2,8);
+  weaponModel(ctx,w);ctx.restore();
+};
+const craftListPictures=renderCraftingList;
+renderCraftingList=function(){
+  craftListPictures();
+  const order=['Common','Rare','Epic','Legendary'];
+  for(const [id,ranged] of [['craftingList',false],['gunList',true]]){
+    const list=GUNS.filter(x=>x.id!=='knife'&&!!x.ranged===ranged).sort((a,b)=>order.indexOf(a.rarity)-order.indexOf(b.rarity));
+    document.querySelectorAll('#'+id+' .grid-card').forEach((card,i)=>{
+      const c=document.createElement('canvas');c.width=130;c.height=70;
+      const g=c.getContext('2d');g.translate(2,35);g.scale(1.25,1.25);
+      if(!ranged){g.translate(8,0);g.scale(0.9,0.9);g.translate(-8,0);}
+      weaponModel(g,list[i]);card.prepend(c);
+    });
+  }
+};
 
 })();
 </script>

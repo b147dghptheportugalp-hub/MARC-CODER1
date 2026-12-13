@@ -1727,10 +1727,8 @@ let profileState = {
 };
 
 try {
-    const savedProfile = JSON.parse(localStorage.getItem('poxel-profile') || 'null');
-    if (savedProfile && typeof savedProfile === 'object') {
-        profileState = { ...profileState, ...savedProfile, equippedWeapons: { ...profileState.equippedWeapons, ...(savedProfile.equippedWeapons || {}) } };
-    }
+    const saved = JSON.parse(localStorage.getItem('poxel-profile') || 'null');
+    if (saved && typeof saved.username === 'string') profileState.username = saved.username.slice(0, 20);
 } catch (_) {}
 
 // Global Class definitions with precise statistical variables
@@ -1990,8 +1988,6 @@ Object.values(weaponsInventory).forEach(weapon => {
         weapon.modelPath = weaponModelByStyle.pistol;
     } else if (weaponModelOverrides[weapon.id]) {
         weapon.modelPath = weaponModelOverrides[weapon.id];
-    } else if (!weapon.modelPath && weaponModelByStyle[weapon.gunStyle]) {
-        weapon.modelPath = weaponModelByStyle[weapon.gunStyle];
     }
 });
 
@@ -2411,16 +2407,8 @@ let lobbyScenePreviewActive = false;
 const LOBBY_PLAYER_Z = 60;
 const LOBBY_CAMERA_DISTANCE = 16.5;
 
-function setupLobbyPlayerShowcase() {
-    if (!scene) return;
-    if (lobbyPreviewModel && lobbyPreviewModel.parent) lobbyPreviewModel.parent.remove(lobbyPreviewModel);
-
-    const spec = characterModels[profileState.characterModel] || characterModels.vanguard;
-    selectedCharacterId = spec.id;
-    lobbyPreviewModel = new THREE.Group();
-    lobbyPreviewModel.position.set(0, 0, LOBBY_PLAYER_Z);
-    lobbyPreviewModel.scale.setScalar(spec.build === "heavy" ? 1.10 : (spec.build === "slim" ? 1.04 : 1.08));
-
+function buildOperatorModel(spec, withRifle) {
+    const model = new THREE.Group();
     const mat = (color, roughness=0.55, metalness=0.25, emissive=0x000000, emissiveIntensity=0) =>
         new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity });
     const armor = mat(spec.armor, 0.48, 0.42);
@@ -2434,16 +2422,16 @@ function setupLobbyPlayerShowcase() {
     const gunTop = mat(0x414950, 0.36, 0.65);
     const gunAccent = mat(spec.accent, 0.4, 0.42, spec.accent, 0.05);
 
-    function box(w,h,d,material,x,y,z,parent=lobbyPreviewModel,rx=0,ry=0,rz=0) {
+    function box(w,h,d,material,x,y,z,parent=model,rx=0,ry=0,rz=0) {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
         mesh.position.set(x,y,z); mesh.rotation.set(rx,ry,rz);
         mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
     }
-    function sphere(rx,ry,rz,material,x,y,z,parent=lobbyPreviewModel) {
+    function sphere(rx,ry,rz,material,x,y,z,parent=model) {
         const mesh = new THREE.Mesh(new THREE.SphereGeometry(1,12,10),material);
         mesh.scale.set(rx,ry,rz); mesh.position.set(x,y,z); mesh.castShadow=true; parent.add(mesh); return mesh;
     }
-    function cylinder(rt,rb,h,material,x,y,z,parent=lobbyPreviewModel,rotX=0,rotZ=0) {
+    function cylinder(rt,rb,h,material,x,y,z,parent=model,rotX=0,rotZ=0) {
         const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,10),material);
         mesh.position.set(x,y,z); mesh.rotation.set(rotX,0,rotZ); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
     }
@@ -2487,8 +2475,8 @@ function setupLobbyPlayerShowcase() {
         box(0.09,0.29,0.045,glow,0,1.52,-0.685);
         box(0.27,0.09,0.045,glow,0,1.52,-0.69);
     } else if (spec.gear === "tank") {
-        cylinder(0.17,0.17,0.55,armorLight,-0.27,1.51,-0.60, lobbyPreviewModel, 0.10);
-        cylinder(0.17,0.17,0.55,armorLight, 0.27,1.51,-0.60, lobbyPreviewModel, 0.10);
+        cylinder(0.17,0.17,0.55,armorLight,-0.27,1.51,-0.60, model, 0.10);
+        cylinder(0.17,0.17,0.55,armorLight, 0.27,1.51,-0.60, model, 0.10);
         box(0.64,0.13,0.14,gunAccent,0,1.83,-0.59);
     } else if (spec.gear === "pouches") {
         box(0.23,0.25,0.15,gunAccent,-0.49,1.39,0.31);
@@ -2520,8 +2508,8 @@ function setupLobbyPlayerShowcase() {
     box(0.20,0.13,0.08,dark, 0.29,2.25,0.36);
     if (spec.head === "respirator") {
         box(0.44,0.29,0.20,armor,0,2.27,0.39);
-        cylinder(0.105,0.105,0.10,gunSteel,-0.25,2.25,0.43,lobbyPreviewModel,Math.PI/2);
-        cylinder(0.105,0.105,0.10,gunSteel, 0.25,2.25,0.43,lobbyPreviewModel,Math.PI/2);
+        cylinder(0.105,0.105,0.10,gunSteel,-0.25,2.25,0.43,model,Math.PI/2);
+        cylinder(0.105,0.105,0.10,gunSteel, 0.25,2.25,0.43,model,Math.PI/2);
         box(0.17,0.13,0.08,gunAccent,0,2.24,0.51);
     } else if (spec.head === "goggles") {
         box(0.25,0.14,0.10,gunAccent,-0.17,2.52,0.42);
@@ -2529,7 +2517,7 @@ function setupLobbyPlayerShowcase() {
         box(0.12,0.05,0.08,dark,0,2.52,0.45);
     }
     if (spec.gear === "antenna") {
-        cylinder(0.025,0.025,0.42,gunSteel,0.31,3.13,-0.13,lobbyPreviewModel,0.15);
+        cylinder(0.025,0.025,0.42,gunSteel,0.31,3.13,-0.13,model,0.15);
         sphere(0.07,0.07,0.07,glow,0.31,3.35,-0.13);
     }
     if (spec.id === "medic") {
@@ -2545,17 +2533,18 @@ function setupLobbyPlayerShowcase() {
     // Shoulder plates and arms; Titan uses oversized shoulder pads.
     const armShoulder = heavy ? 0.80 : 0.70;
     const shoulderH = heavy ? 0.44 : 0.30;
-    box(shoulderW,shoulderH,heavy?0.60:0.52,armorLight,-armShoulder,1.83,0.02,lobbyPreviewModel,0,0,-0.12);
-    box(shoulderW,shoulderH,heavy?0.60:0.52,armorLight, armShoulder,1.83,0.02,lobbyPreviewModel,0,0, 0.12);
-    box(0.31,0.49,0.34,cloth,-0.69,1.53,0.14,lobbyPreviewModel,-0.18,0,-0.10);
-    box(0.31,0.43,0.34,armor,-0.53,1.35,0.39,lobbyPreviewModel,-0.46,0,-0.18);
+    box(shoulderW,shoulderH,heavy?0.60:0.52,armorLight,-armShoulder,1.83,0.02,model,0,0,-0.12);
+    box(shoulderW,shoulderH,heavy?0.60:0.52,armorLight, armShoulder,1.83,0.02,model,0,0, 0.12);
+    box(0.31,0.49,0.34,cloth,-0.69,1.53,0.14,model,-0.18,0,-0.10);
+    box(0.31,0.43,0.34,armor,-0.53,1.35,0.39,model,-0.46,0,-0.18);
     box(0.25,0.23,0.28,dark,-0.46,1.17,0.47);
-    box(0.31,0.46,0.34,cloth,0.68,1.55,0.13,lobbyPreviewModel,-0.15,0,0.10);
-    box(0.31,0.40,0.34,armor,0.53,1.39,0.39,lobbyPreviewModel,-0.36,0,0.10);
+    box(0.31,0.46,0.34,cloth,0.68,1.55,0.13,model,-0.15,0,0.10);
+    box(0.31,0.40,0.34,armor,0.53,1.39,0.39,model,-0.36,0,0.10);
     box(0.25,0.23,0.28,dark,0.42,1.22,0.48);
 
+    if (withRifle) {
     // Compact rifle model for all operators, with each one's highlight colour.
-    const rifle = new THREE.Group(); rifle.position.set(0.12,1.48,0.48); rifle.rotation.x=-0.035; lobbyPreviewModel.add(rifle);
+    const rifle = new THREE.Group(); rifle.position.set(0.12,1.48,0.48); rifle.rotation.x=-0.035; model.add(rifle);
     box(0.22,0.18,0.70,gunSteel,0,0,0.05,rifle);
     box(0.24,0.09,0.46,gunTop,0,0.115,0.02,rifle);
     box(0.17,0.22,0.23,dark,0,-0.18,-0.03,rifle,-0.08);
@@ -2568,6 +2557,21 @@ function setupLobbyPlayerShowcase() {
     box(0.08,0.07,0.06,dark,0,0.15,0.52,rifle);
     box(0.05,0.04,0.04,glow,0,0.19,0.52,rifle);
     box(0.08,0.12,0.17,armorLight,0.13,-0.06,0.35,rifle);
+    }
+
+
+    return model;
+}
+
+function setupLobbyPlayerShowcase() {
+    if (!scene) return;
+    if (lobbyPreviewModel && lobbyPreviewModel.parent) lobbyPreviewModel.parent.remove(lobbyPreviewModel);
+
+    const spec = characterModels[profileState.characterModel] || characterModels.vanguard;
+    selectedCharacterId = spec.id;
+    lobbyPreviewModel = buildOperatorModel(spec, true);
+    lobbyPreviewModel.position.set(0, 0, LOBBY_PLAYER_Z);
+    lobbyPreviewModel.scale.setScalar(spec.build === "heavy" ? 1.10 : (spec.build === "slim" ? 1.04 : 1.08));
 
     scene.add(lobbyPreviewModel);
 }
@@ -2662,7 +2666,7 @@ function editUsername() {
     const cleanName = nextName.trim().replace(/[^a-zA-Z0-9 _-]/g, '').slice(0, 20);
     if (!cleanName) return;
     profileState.username = cleanName;
-    localStorage.setItem('poxel-profile', JSON.stringify(profileState));
+    try { localStorage.setItem('poxel-profile', JSON.stringify({ username: cleanName })); } catch (_) {}
     updateLobbyStats();
     showPickupToast(`USERNAME: ${cleanName}`);
 }
@@ -2699,7 +2703,6 @@ function selectCharacter(characterId) {
     if (!characterModels[characterId]) return;
     profileState.characterModel = characterId;
     selectedCharacterId = characterId;
-    try { localStorage.setItem("poxel-profile", JSON.stringify(profileState)); } catch (_) {}
     renderCharacterCards();
     updateLobbyStats();
     if (!inMatch && scene) setupLobbyPlayerShowcase();
@@ -2964,6 +2967,74 @@ function buildWeaponState(spec) {
     };
 }
 
+// Detailed models for weapons without an OBJ file. Forward is -Z.
+function buildDetailedGun(group, spec) {
+    const m = (color, roughness, metalness, glow = 0) => new THREE.MeshStandardMaterial(
+        { color, roughness, metalness, emissive: glow ? color : 0x000000, emissiveIntensity: glow });
+    const body = m(0x2b313c, 0.4, 0.6), dark = m(0x12151a, 0.7, 0.3), steel = m(0x7a828c, 0.3, 0.8);
+    const lit = m(spec.beamColor, 0.3, 0.2, 0.8);
+    const add = (geo, mat, x, y, z) => {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z); mesh.castShadow = true; group.add(mesh); return mesh;
+    };
+    const box = (w, h, d, mat, x, y, z, rx = 0) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z).rotation.x = rx;
+    const tube = (r, len, mat, x, y, z) => add(new THREE.CylinderGeometry(r, r, len, 14), mat, x, y, z).rotation.x = Math.PI / 2;
+    const ring = (r, mat, z, y = 0.02) => add(new THREE.TorusGeometry(r, 0.012, 8, 18), mat, 0, y, z);
+    const id = spec.id, style = spec.gunStyle;
+
+    // Receiver, grip, trigger guard, stock and sights are shared
+    box(0.11, 0.12, 0.34, body, 0, 0.01, 0.04);
+    box(0.115, 0.018, 0.24, lit, 0, -0.005, 0.02);
+    box(0.07, 0.17, 0.09, dark, 0, -0.13, 0.15, -0.28);
+    box(0.02, 0.015, 0.11, steel, 0, -0.095, 0.06);
+    box(0.015, 0.045, 0.015, steel, 0, -0.07, 0.07, 0.25);
+    box(0.06, 0.05, 0.16, steel, 0, 0.02, 0.27);
+    box(0.09, 0.14, 0.11, body, 0, -0.01, 0.38);
+    box(0.095, 0.16, 0.025, dark, 0, -0.015, 0.445);
+    for (let i = 0; i < 6; i++) box(0.05, 0.015, 0.022, dark, 0, 0.077, 0.16 - i * 0.045);
+    box(0.06, 0.055, 0.05, dark, 0, 0.11, 0.08);
+    box(0.02, 0.02, 0.01, lit, 0, 0.12, 0.053);
+
+    if (style === "rocket") {
+        const r = id === "w_titan_cannon" ? 0.12 : 0.09;
+        tube(r, 0.5, body, 0, 0.03, -0.36);
+        [-0.16, -0.38, -0.6].forEach(z => ring(r + 0.008, lit, z, 0.03));
+        tube(r * 1.15, 0.06, steel, 0, 0.03, -0.63);
+        tube(r * 0.72, 0.065, dark, 0, 0.03, -0.635);
+        if (id === "w_engineer_grenade") tube(0.11, 0.14, steel, 0, -0.11, -0.12);
+        else box(0.08, 0.1, 0.2, dark, 0, -0.1, -0.14);
+        box(0.05, 0.13, 0.06, dark, 0, -0.13, -0.38, 0.15);
+    } else if (style === "shotgun") {
+        const twin = id === "w_titan_shotgun" || id === "w_demolition";
+        (twin ? [-0.035, 0.035] : [0]).forEach(x => {
+            tube(0.032, 0.5, steel, x, 0.035, -0.38);
+            tube(0.04, 0.04, dark, x, 0.035, -0.64);
+        });
+        tube(0.028, 0.38, body, 0, -0.035, -0.32);
+        for (let i = 0; i < 5; i++) box(0.12, 0.075, 0.025, dark, 0, -0.035, -0.24 - i * 0.04);
+        if (id === "w_duelist_blaster") [-0.3, -0.42, -0.54].forEach(z => ring(0.06, lit, z, 0.035));
+        if (id === "w_medic_shotgun") box(0.125, 0.04, 0.04, lit, 0, 0.02, -0.06);
+    } else {
+        const heavy = id === "w_titan_pulse", beam = id === "w_medic_beam";
+        box(heavy ? 0.13 : 0.095, heavy ? 0.12 : 0.095, 0.26, body, 0, 0.01, -0.26);
+        for (let i = 0; i < 4; i++) box(heavy ? 0.135 : 0.1, 0.028, 0.025, dark, 0, 0.015, -0.17 - i * 0.06);
+        tube(heavy ? 0.035 : 0.022, 0.26, steel, 0, 0.02, -0.51);
+        if (beam || heavy || id === "w_medic_carbine") [-0.43, -0.5, -0.57].forEach(z => ring(0.045, lit, z));
+        if (beam) add(new THREE.SphereGeometry(0.04, 12, 10), lit, 0, 0.02, -0.66);
+        else tube(0.033, 0.07, dark, 0, 0.02, -0.66);
+        if (id === "w_medic_burst") tube(0.015, 0.2, steel, 0, -0.035, -0.47);
+        if (beam) tube(0.05, 0.14, lit, 0, -0.11, -0.05);
+        else if (id === "w_engineer_auto") tube(0.085, 0.09, steel, 0, -0.14, -0.05);
+        else {
+            box(0.065, 0.13, 0.1, dark, 0, -0.11, -0.06, 0.12);
+            box(0.065, 0.1, 0.095, dark, 0, -0.2, -0.085, 0.32);
+            box(0.07, 0.018, 0.1, lit, 0, -0.17, -0.076, 0.25);
+        }
+        if (id === "w_duelist_rifle") [-1, 1].forEach(side => box(0.012, 0.03, 0.34, lit, side * 0.065, 0.045, -0.3));
+        if (id === "w_engineer_rifle") { tube(0.035, 0.16, dark, 0, 0.14, -0.02); ring(0.036, lit, -0.1, 0.14); }
+    }
+}
+
 // --- VOXEL GUN MODELS (distinct blocky silhouette per weapon type) ---
 function buildGunModel(spec, scale = 1) {
     const group = new THREE.Group();
@@ -2974,6 +3045,11 @@ function buildGunModel(spec, scale = 1) {
     const rpgTubeMat = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.6, metalness: 0.3 });
     const accentMat = new THREE.MeshStandardMaterial({ color: spec.beamColor, emissive: spec.beamColor, emissiveIntensity: 0.5, roughness: 0.4 });
     const style = spec.gunStyle || "rifle";
+    if (!spec.modelPath && style !== "pistol") {
+        buildDetailedGun(group, spec);
+        group.scale.setScalar(scale);
+        return group;
+    }
 
     function block(w, h, d, mat, x, y, z, rotX = 0, rotZ = 0) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -4062,126 +4138,39 @@ function spawnWeaponPickup(x, z) {
         respawnAt: 0
     });
 }
-function spawnEnemyBot(x, z, friendly = false, skinIndex = null, weaponId = null) {
+function spawnEnemyBot(x, z, friendly = false, operatorId = null, weaponId = null) {
     const botGroup = new THREE.Group();
     const bName = botNamesList[Math.floor(Math.random() * botNamesList.length)] + "-" + Math.floor(Math.random()*99);
 
         // Extended Skin Styles and Accessories
-    const skins = [
-        { name: "soldier", skin: 0xc98b5e, shirt: friendly ? 0x2f4d63 : 0x5c4a33, pants: 0x3a3f4a, strap: 0x222222, hair: 0x111111, accessory: "helmet" },
-        { name: "agent", skin: 0xffdbac, shirt: 0x1a1a1a, pants: 0x111111, strap: 0xff0000, hair: 0x4a3b2c, accessory: "glasses" },
-        { name: "rebel", skin: 0x8d5524, shirt: 0x8b0000, pants: 0x223344, strap: 0x442211, hair: 0x000000, accessory: "cap" },
-        { name: "medic", skin: 0xf1c27d, shirt: 0xeeeeee, pants: 0x334455, strap: 0xffffff, hair: 0xbbaa99, accessory: "headphones" },
-        { name: "zombie", skin: 0x5a8f5a, shirt: 0x4a4a4a, pants: 0x2a2a2a, strap: 0x111111, hair: 0x333333, accessory: "none" },
-        { name: "cyber", skin: 0xd4a373, shirt: friendly ? 0x00e5ff : 0xff007f, pants: 0x111122, strap: 0x00ffcc, hair: 0xff00ff, accessory: "visor" },
-        { name: "heavy", skin: 0x8d5524, shirt: 0x334422, pants: 0x444444, strap: 0x222222, hair: 0x111111, accessory: "helmet" }
-    ];
-    const chosenSkinIndex = Number.isInteger(skinIndex) && skinIndex >= 0 && skinIndex < skins.length
-        ? skinIndex
-        : Math.floor(Math.random() * skins.length);
-    const skinCfg = skins[chosenSkinIndex];
+    const ids = Object.keys(characterModels);
+    const op = characterModels[operatorId] || characterModels[ids[Math.floor(Math.random() * ids.length)]];
+    const teamColor = friendly ? 0x00e5ff : 0xff3d00;
 
-    const skinMat = new THREE.MeshStandardMaterial({ color: skinCfg.skin, roughness: 0.7 });
-    const shirtMat = new THREE.MeshStandardMaterial({ color: skinCfg.shirt, roughness: 0.65 });
-    const trimColor = friendly ? 0x00e5ff : 0xff3d00;
-    const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, emissive: trimColor, emissiveIntensity: 0.4, roughness: 0.4 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: skinCfg.pants, roughness: 0.7 });
-    const strapMat = new THREE.MeshStandardMaterial({ color: skinCfg.strap, roughness: 0.8 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.6 });
-    const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
-    const hairMat = new THREE.MeshStandardMaterial({ color: skinCfg.hair, roughness: 0.9 });
-    const accessoryMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.5 });
-    const glowMat = new THREE.MeshStandardMaterial({ color: trimColor, emissive: trimColor, emissiveIntensity: 0.6 });
+    // First child is the hitbox used by shooting and hit effects
+    const hitbox = new THREE.Mesh(new THREE.BoxGeometry(1.3, 3.2, 0.9),
+        new THREE.MeshBasicMaterial({ color: op.armor, visible: false }));
+    hitbox.position.y = 1.2;
+    botGroup.add(hitbox);
 
-    function block(w, h, d, mat, x, y, z, parent = botGroup, rotX = 0) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-        m.position.set(x, y, z);
-        m.rotation.x = rotX;
-        m.castShadow = true;
-        parent.add(m);
-        return m;
-    }
+    const body = buildOperatorModel(op, false);
+    body.position.y = -0.4;
+    botGroup.add(body);
 
-    // Torso (tactical vest / shirt)
-    block(1.2, 1.2, 0.75, shirtMat, 0, 1.35, 0);
-    block(1.24, 0.2, 0.78, trimMat, 0, 1.75, 0); // chest trim/team stripe
+    const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: teamColor }));
+    marker.position.y = 3.45;
+    botGroup.add(marker);
 
-    // Backpack
-    block(0.8, 0.9, 0.35, strapMat, 0, 1.35, -0.52);
-    block(0.6, 0.6, 0.2, shirtMat, 0, 1.35, -0.7); // small pouch on backpack
-
-    // Pelvis + legs
-    block(1.1, 0.4, 0.7, pantsMat, 0, 0.75, 0);
-    block(0.42, 0.9, 0.42, pantsMat, -0.3, 0.15, 0);
-    block(0.42, 0.9, 0.42, pantsMat, 0.3, 0.15, 0);
-    block(0.45, 0.2, 0.45, darkMat, -0.3, -0.3, 0); // left shoe
-    block(0.45, 0.2, 0.45, darkMat, 0.3, -0.3, 0); // right shoe
-
-    // Head group
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 2.35, 0);
-    block(0.8, 0.8, 0.8, skinMat, 0, 0, 0, headGroup);
-    
-    // Eyes
-    if (skinCfg.accessory !== "visor" && skinCfg.accessory !== "glasses") {
-        block(0.14, 0.1, 0.03, eyeWhiteMat, -0.18, 0.02, 0.42, headGroup);
-        block(0.14, 0.1, 0.03, eyeWhiteMat, 0.18, 0.02, 0.42, headGroup);
-        block(0.06, 0.06, 0.02, pupilMat, -0.18, 0.0, 0.44, headGroup);
-        block(0.06, 0.06, 0.02, pupilMat, 0.18, 0.0, 0.44, headGroup);
-        block(0.7, 0.16, 0.05, darkMat, 0, 0.08, 0.41, headGroup); // brow shadow
-    }
-
-    // Mouth
-    block(0.3, 0.1, 0.06, darkMat, 0, -0.24, 0.41, headGroup);
-
-    // Hair / Accessories
-    if (skinCfg.accessory === "helmet") {
-        block(0.9, 0.4, 0.9, accessoryMat, 0, 0.4, 0, headGroup); // top
-        block(0.9, 0.2, 0.9, accessoryMat, 0, 0.2, -0.1, headGroup); // brim
-    } else if (skinCfg.accessory === "cap") {
-        block(0.85, 0.25, 0.85, shirtMat, 0, 0.4, 0, headGroup); // hat body
-        block(0.85, 0.1, 0.4, darkMat, 0, 0.3, 0.5, headGroup); // brim
-    } else if (skinCfg.accessory === "headphones") {
-        block(0.85, 0.3, 0.85, hairMat, 0, 0.4, 0, headGroup); // hair
-        block(1.0, 0.1, 0.2, accessoryMat, 0, 0.4, 0, headGroup); // band
-        block(0.2, 0.4, 0.4, accessoryMat, -0.45, 0.1, 0, headGroup); // ear left
-        block(0.2, 0.4, 0.4, accessoryMat, 0.45, 0.1, 0, headGroup); // ear right
-    } else {
-        block(0.85, 0.2, 0.85, hairMat, 0, 0.4, 0, headGroup); // basic hair
-    }
-
-    if (skinCfg.accessory === "glasses") {
-        block(0.8, 0.15, 0.1, darkMat, 0, 0.05, 0.42, headGroup);
-    } else if (skinCfg.accessory === "visor") {
-        block(0.85, 0.2, 0.1, glowMat, 0, 0.05, 0.42, headGroup);
-    }
-
-    botGroup.add(headGroup);
-
-    // Non-gripping arm (rests at side)
-    block(0.3, 0.9, 0.3, shirtMat, -0.72, 1.15, 0);
-
-    // Gripping arm + held gun
-    const gripArm = new THREE.Group();
-    block(0.3, 0.9, 0.3, shirtMat, 0, -0.45, 0, gripArm); 
-    
-    gripArm.position.set(0.7, 1.8, 0);
-    gripArm.rotation.x = -Math.PI / 2.2;
-    botGroup.add(gripArm);
-
-    // Weapon selection
     const availableBotWeapons = ["w_vanguard", "w_rapid_fire", "w_demolition", "w_phantom", "w_rocket"];
     const botWepId = weaponId && weaponsInventory[weaponId]
         ? weaponId
         : availableBotWeapons[Math.floor(Math.random() * availableBotWeapons.length)];
-    const botWeaponSpec = weaponsInventory[botWepId];
-    const heldGun = buildGunModel(botWeaponSpec, 0.95);
-    
-    heldGun.position.set(0, -0.8, 0.1); 
-    heldGun.rotation.set(Math.PI / 2.2, Math.PI, 0); // cancels arm tilt, faces forward
-    botGroup.userData.heldGun = heldGun;
-    gripArm.add(heldGun);
+    const heldGun = buildGunModel(weaponsInventory[botWepId], 1.2);
+    heldGun.position.set(0.1, 1.05, 0.75);
+    heldGun.rotation.y = Math.PI;
+    botGroup.add(heldGun);
+    loadGunModel(weaponsInventory[botWepId], heldGun);
+    botGroup.userData.operatorId = op.id;
 
     botGroup.position.set(x, 0, z);
     scene.add(botGroup);
@@ -5519,6 +5508,7 @@ function triggerPlayerHitDamage(amt) {
         const weapon = (typeof profileState !== 'undefined' && typeof weaponsInventory !== 'undefined') ? profileState.equippedWeapons[cls] : 'w_vanguard';
         send({
             type: 'join',
+            operatorId: profileState.characterModel,
             username: (typeof profileState !== 'undefined' ? profileState.username : 'Player'),
             classId: cls,
             weaponId: weapon || 'w_vanguard',
@@ -5553,7 +5543,7 @@ function triggerPlayerHitDamage(amt) {
     function makeRemoteMesh(p) {
         if (!scene || typeof THREE === 'undefined') return null;
         const botCount = bots.length;
-        spawnEnemyBot(0, 0, !!net.team && p.team === net.team, p.skinId, p.weaponId);
+        spawnEnemyBot(0, 0, !!net.team && p.team === net.team, p.operatorId, p.weaponId);
         const remoteBot = bots.pop();
         if (!remoteBot || bots.length !== botCount) return null;
         remoteBot.mesh.userData.netPlayerId = p.id;
@@ -5561,8 +5551,6 @@ function triggerPlayerHitDamage(amt) {
         remoteBot.mesh.position.set(p.x, p.y - 2, p.z);
         remoteBot.mesh.rotation.y = (p.yaw || 0) + Math.PI;
         remoteBot.mesh.userData.weaponId = p.weaponId;
-        const spec = weaponsInventory[p.weaponId];
-        if (spec) loadGunModel(spec, remoteBot.mesh.userData.heldGun);
         return remoteBot.mesh;
     }
 

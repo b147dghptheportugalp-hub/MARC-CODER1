@@ -120,6 +120,7 @@ function joinRoom(p, msg) {
 
   p.roomId = roomId;
   p.name = String(msg.username || `Player${p.id}`).slice(0, 20);
+  p.operatorId = String(msg.operatorId || 'vanguard').slice(0, 20);
   p.classId = String(msg.classId || 'assault').slice(0, 20);
   p.weaponId = String(msg.weaponId || 'w_vanguard').slice(0, 30);
   p.team = mode === 'team' ? assignTeam(room) : null;
@@ -147,7 +148,7 @@ function assignTeam(room) {
 }
 
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, maxHp: p.maxHp, kills: p.kills, deaths: p.deaths, streak: p.streak, team: p.team, classId: p.classId, weaponId: p.weaponId, skinId: p.skinId };
+  return { id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, maxHp: p.maxHp, kills: p.kills, deaths: p.deaths, streak: p.streak, team: p.team, classId: p.classId, weaponId: p.weaponId, skinId: p.skinId, operatorId: p.operatorId };
 }
 
 function sendSnapshot(p) {

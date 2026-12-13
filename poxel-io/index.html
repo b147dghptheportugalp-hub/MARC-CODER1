@@ -2001,14 +2001,17 @@ Object.values(weaponsInventory).forEach(weapon => {
 // weapon-specific positioning, and a weapon-specific ADS FOV.
 // ============================================================
 const weaponModelRotationByPath = {
-    // These OBJ assets already use the game's forward (-Z) direction.
-    // The previous shared 90-degree yaw turned every imported gun sideways.
-    "gun_models/ak47.obj":    { x: 0, y: 0, z: 0 },
-    "gun_models/smg.obj":     { x: 0, y: 0, z: 0 },
-    "gun_models/sniper.obj":  { x: 0, y: 0, z: 0 },
-    "gun_models/pistol.obj":  { x: 0, y: 0, z: 0 },
-    "gun_models/lmg.obj":     { x: 0, y: 0, z: 0 },
-    "heavy-smg.obj":          { x: 0, y: 0, z: 0 }
+    // The game aims down -Z with +Y up.
+    // These four files point along +X with -Z up.
+    "gun_models/ak47.obj":   { x: Math.PI / 2, y: Math.PI / 2, z: 0, order: 'YXZ' },
+    "gun_models/mp5.obj":    { x: Math.PI / 2, y: Math.PI / 2, z: 0, order: 'YXZ' },
+    "gun_models/sniper.obj": { x: Math.PI / 2, y: Math.PI / 2, z: 0, order: 'YXZ' },
+    "gun_models/pistol.obj": { x: Math.PI / 2, y: Math.PI / 2, z: 0, order: 'YXZ' },
+    // These two point along +Z
+    "gun_models/smg.obj":    { x: 0, y: Math.PI, z: 0 },
+    "gun_models/lmg.obj":    { x: 0, y: Math.PI, z: 0 },
+    // Points along +X
+    "heavy-smg.obj":         { x: 0, y: Math.PI / 2, z: 0 }
 };
 
 const weaponViewProfiles = {
@@ -3140,7 +3143,7 @@ function prepareLoadedGunModel(model, spec) {
     // weapon pivot is actually in the middle of the visible mesh.
     const profile = getWeaponViewProfile(spec);
     const rotation = profile.modelRotation || spec.modelRotation || { x: 0, y: 0, z: 0 };
-    model.rotation.set(rotation.x || 0, rotation.y || 0, rotation.z || 0);
+    model.rotation.set(rotation.x || 0, rotation.y || 0, rotation.z || 0, rotation.order || 'XYZ');
     model.updateMatrixWorld(true);
 
     const rotatedBox = new THREE.Box3().setFromObject(model);
@@ -3180,7 +3183,7 @@ function loadGunModel(spec, targetGroup) {
             loadedGunModels.set(path, rawModel.clone(true));
             const model = prepareLoadedGunModel(rawModel, spec);
 
-            if (targetGroup === currentGunViewModel && currentWeaponState.wepId === spec.id) {
+            if (targetGroup !== currentGunViewModel || currentWeaponState.wepId === spec.id) {
                 targetGroup.clear();
                 targetGroup.add(model);
                 targetGroup.userData.muzzlePosition = null;
@@ -4176,7 +4179,8 @@ function spawnEnemyBot(x, z, friendly = false, skinIndex = null, weaponId = null
     const heldGun = buildGunModel(botWeaponSpec, 0.95);
     
     heldGun.position.set(0, -0.8, 0.1); 
-    heldGun.rotation.set(Math.PI / 2, 0, 0);
+    heldGun.rotation.set(Math.PI / 2.2, Math.PI, 0); // cancels arm tilt, faces forward
+    botGroup.userData.heldGun = heldGun;
     gripArm.add(heldGun);
 
     botGroup.position.set(x, 0, z);
@@ -5532,7 +5536,7 @@ function triggerPlayerHitDamage(amt) {
             z: camera.position.z,
             yaw: (typeof yaw !== 'undefined' ? yaw : camera.rotation.y),
             classId: (typeof profileState !== 'undefined' ? profileState.activeClass : 'assault'),
-            weaponId: (typeof currentWeaponState !== 'undefined' && currentWeaponState ? currentWeaponState.id : 'w_vanguard')
+            weaponId: (typeof currentWeaponState !== 'undefined' && currentWeaponState ? currentWeaponState.wepId : 'w_vanguard')
         });
     }
 
@@ -5549,12 +5553,16 @@ function triggerPlayerHitDamage(amt) {
     function makeRemoteMesh(p) {
         if (!scene || typeof THREE === 'undefined') return null;
         const botCount = bots.length;
-        spawnEnemyBot(0, 0, p.team === 'BLUE', p.skinId, p.weaponId);
+        spawnEnemyBot(0, 0, !!net.team && p.team === net.team, p.skinId, p.weaponId);
         const remoteBot = bots.pop();
         if (!remoteBot || bots.length !== botCount) return null;
         remoteBot.mesh.userData.netPlayerId = p.id;
         remoteBot.mesh.userData.remotePlayer = true;
         remoteBot.mesh.position.set(p.x, p.y - 2, p.z);
+        remoteBot.mesh.rotation.y = (p.yaw || 0) + Math.PI;
+        remoteBot.mesh.userData.weaponId = p.weaponId;
+        const spec = weaponsInventory[p.weaponId];
+        if (spec) loadGunModel(spec, remoteBot.mesh.userData.heldGun);
         return remoteBot.mesh;
     }
 
@@ -5571,19 +5579,39 @@ function triggerPlayerHitDamage(amt) {
             if (p.id === net.id) continue;
             seen.add(p.id);
             net.remotePlayers.set(p.id, p);
+            const old = net.remoteMeshes.get(p.id);
+            if (old && old.userData.weaponId !== p.weaponId) { scene.remove(old); net.remoteMeshes.delete(p.id); }
             if (!net.remoteMeshes.has(p.id)) {
                 const mesh = makeRemoteMesh(p);
                 if (mesh) net.remoteMeshes.set(p.id, mesh);
             }
             const mesh = net.remoteMeshes.get(p.id);
             if (mesh) {
-                mesh.position.set(p.x, p.y - 1.0, p.z);
-                mesh.rotation.y = p.yaw || 0;
+                // Camera looks down -Z but the character's face is on +Z: add 180 degrees.
+                // Eye height is 2 above the character's origin.
+                mesh.userData.target = { pos: new THREE.Vector3(p.x, p.y - 2, p.z), yaw: (p.yaw || 0) + Math.PI };
                 mesh.visible = p.hp > 0;
             }
         }
         for (const id of [...net.remoteMeshes.keys()]) if (!seen.has(id)) removeRemote(id);
     }
+
+    // Smooth movement between the 20 Hz server snapshots
+    let lastFrame = performance.now();
+    function smoothRemotes(now) {
+        const k = 1 - Math.exp(-18 * Math.min(0.1, (now - lastFrame) / 1000));
+        lastFrame = now;
+        for (const mesh of net.remoteMeshes.values()) {
+            const t = mesh.userData.target;
+            if (!t) continue;
+            if (mesh.position.distanceTo(t.pos) > 8) mesh.position.copy(t.pos);
+            else mesh.position.lerp(t.pos, k);
+            const d = t.yaw - mesh.rotation.y;
+            mesh.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * k;
+        }
+        requestAnimationFrame(smoothRemotes);
+    }
+    requestAnimationFrame(smoothRemotes);
 
     function flashHitmarker() {
         const el = document.getElementById('hitmarker');
@@ -5600,6 +5628,7 @@ function triggerPlayerHitDamage(amt) {
         if (msg.type === 'joined') {
             net.id = msg.id;
             net.joined = true;
+            net.team = msg.team;
             setNetStatus(`SERVER: ONLINE • ${msg.mode.toUpperCase()} • ${msg.map}`, true);
             startStateSync();
             return;

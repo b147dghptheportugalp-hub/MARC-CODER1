@@ -65,7 +65,9 @@ const server = http.createServer((req, res) => {
   if (req.url === '/health') return json(res, 200, { ok: true, players: players.size });
   if (req.url === '/api/status') return json(res, 200, { ok: true, players: players.size, rooms: rooms.size });
 
-  let pathname = decodeURIComponent((req.url || '/').split('?')[0]);
+  let pathname;
+  try { pathname = decodeURIComponent((req.url || '/').split('?')[0]); }
+  catch (_) { return json(res, 400, { error: 'Bad request' }); }
   if (pathname === '/') pathname = '/index.html';
   const file = path.resolve(__dirname, '.' + pathname);
   if (!file.startsWith(path.resolve(__dirname))) return json(res, 403, { error: 'Forbidden' });
@@ -145,7 +147,7 @@ function assignTeam(room) {
 }
 
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, maxHp: p.maxHp, kills: p.kills, deaths: p.deaths, streak: p.streak, team: p.team, classId: p.classId, skinId: p.skinId };
+  return { id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, maxHp: p.maxHp, kills: p.kills, deaths: p.deaths, streak: p.streak, team: p.team, classId: p.classId, weaponId: p.weaponId, skinId: p.skinId };
 }
 
 function sendSnapshot(p) {
@@ -168,11 +170,11 @@ function broadcastSnapshot(roomId) {
 function validNumber(n, min, max) { return Number.isFinite(n) && n >= min && n <= max; }
 
 function updateState(p, msg) {
-  if (!p.roomId) return;
+  if (!p.roomId || p.hp <= 0) return;
   const x = Number(msg.x), y = Number(msg.y), z = Number(msg.z), yaw = Number(msg.yaw);
-  if (validNumber(x, -110, 110)) p.x = x;
+  if (validNumber(x, -160, 160)) p.x = x;
   if (validNumber(y, -5, 80)) p.y = y;
-  if (validNumber(z, -110, 110)) p.z = z;
+  if (validNumber(z, -160, 160)) p.z = z;
   if (validNumber(yaw, -1000, 1000)) p.yaw = yaw;
   if (msg.weaponId && weapons[msg.weaponId]) p.weaponId = msg.weaponId;
   if (msg.classId && classHp[msg.classId]) {
@@ -183,13 +185,13 @@ function updateState(p, msg) {
 }
 
 function canDamage(a, b) {
-  if (!b || a.id === b.id) return false;
+  if (!b || a.id === b.id || b.hp <= 0) return false;
   if (!a.roomId || a.roomId !== b.roomId) return false;
   return !(rooms.get(a.roomId)?.mode === 'team' && a.team && b.team && a.team === b.team);
 }
 
 function shot(p, msg) {
-  if (!p.roomId) return;
+  if (!p.roomId || p.hp <= 0) return;
   const weapon = weapons[p.weaponId] || weapons.w_vanguard;
   const now = Date.now();
   if (now - p.lastShot < weapon.fireRate * 1000 * 0.85) return;
@@ -205,13 +207,12 @@ function shot(p, msg) {
   for (const id of room.players) {
     const b = players.get(id);
     if (!canDamage(p, b)) continue;
-    const vx = b.x - p.x, vy = (b.y + 1) - (p.y + 1), vz = b.z - p.z;
+    // Positions are eye height; aim for the body, 0.5 below the target's eyes
+    const vx = b.x - p.x, vy = (b.y - 0.5) - p.y, vz = b.z - p.z;
     const dist = Math.hypot(vx, vy, vz);
-    if (dist > weapon.range || dist < 0.5) continue;
-    const dot = (vx * dx + vy * dy + vz * dz) / dist;
-    if (dot < 0.985) continue;
-    const perp = Math.sqrt(Math.max(0, dist * dist - Math.pow(vx * dx + vy * dy + vz * dz, 2)));
-    if (perp > 1.6) continue;
+    const along = vx * dx + vy * dy + vz * dz;
+    if (dist > weapon.range || along <= 0) continue;
+    if (Math.sqrt(Math.max(0, dist * dist - along * along)) > 1.1) continue;
     if (dist < best) { best = dist; target = b; }
   }
 
@@ -226,8 +227,9 @@ function shot(p, msg) {
     p.kills++; p.streak++;
     target.deaths++; target.streak = 0;
     broadcast(p.roomId, { type: 'kill', killerId: p.id, victimId: target.id, killerName: p.name, victimName: target.name });
+    const roomId = target.roomId;
     setTimeout(() => {
-      if (!players.has(target.id) || target.roomId !== p.roomId) return;
+      if (!players.has(target.id) || target.roomId !== roomId) return;
       target.hp = target.maxHp;
       target.x = (Math.random() - 0.5) * 90;
       target.z = (Math.random() - 0.5) * 90;
@@ -252,7 +254,11 @@ wss.on('connection', (ws, req) => {
       else if (msg.type === 'state') updateState(p, msg);
       else if (msg.type === 'shot') shot(p, msg);
       else if (msg.type === 'ping') send(ws, { type: 'pong', t: msg.t });
-      else if (msg.type === 'leave') leaveRoom(p);
+      else if (msg.type === 'leave') {
+        const roomId = p.roomId;
+        leaveRoom(p);
+        if (roomId) broadcast(roomId, { type: 'playerLeft', id: p.id });
+      }
     } catch (_) {}
   });
 

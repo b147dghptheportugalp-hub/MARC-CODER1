@@ -8,10 +8,17 @@
     <meta name="theme-color" content="#05050a">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <script>
+        // Keep Marc Coder's root offline Service Worker registered.
+        // Only remove an older Poxel-specific registration, never the site-wide worker.
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistration('./')
-                .then(registration => registration ? registration.unregister() : false)
-                .catch(error => console.warn('Could not unregister the Poxel service worker:', error));
+            navigator.serviceWorker.getRegistrations()
+                .then(registrations => registrations.forEach(registration => {
+                    try {
+                        const scopePath = new URL(registration.scope).pathname;
+                        if (scopePath.endsWith('/poxel-io/')) registration.unregister();
+                    } catch (_) {}
+                }))
+                .catch(error => console.warn('Could not inspect old Poxel registrations:', error));
         }
         if ('caches' in window) {
             caches.keys()
@@ -5569,6 +5576,7 @@ function triggerPlayerHitDamage(amt) {
         renderBrowser();
     }
     function openBrowser() {
+        if (!navigator.onLine) { setNetStatus('SERVER: OFFLINE • LOCAL PLAY'); return; }
         document.getElementById('server-browser').classList.add('open');
         refreshBrowser(); clearInterval(sbTimer); sbTimer = setInterval(refreshBrowser, 3000);
     }
@@ -5578,12 +5586,19 @@ function triggerPlayerHitDamage(amt) {
     document.getElementById('server-browser-btn').addEventListener('click', openBrowser);
     document.getElementById('sb-close').addEventListener('click', closeBrowser);
     document.getElementById('sb-quick').addEventListener('click', async () => {
+        if (!navigator.onLine) { setNetStatus('SERVER: OFFLINE • LOCAL PLAY'); return; }
         await refreshBrowser();
         const open = sbRooms.filter(r => r.count < r.max).sort((a, b) => b.count - a.count)[0];
         if (open) joinListed(open.mode, open.map); else closeBrowser();
     });
 
     function connect() {
+        const offlinePreload = new URLSearchParams(location.search).has('offline-precache');
+        if (offlinePreload || !navigator.onLine) {
+            net.connected = false;
+            setNetStatus('SERVER: OFFLINE • LOCAL PLAY');
+            return; // Offline mode uses the local arena and AI bots; no server is contacted.
+        }
         if (net.ws && (net.ws.readyState === WebSocket.OPEN || net.ws.readyState === WebSocket.CONNECTING)) return;
         setNetStatus('SERVER: CONNECTING');
         try { net.ws = new WebSocket(serverUrl()); } catch (_) { return; }
@@ -5605,7 +5620,7 @@ function triggerPlayerHitDamage(amt) {
             net.connected = false;
             net.joined = false;
             setNetStatus('SERVER: OFFLINE');
-            net.reconnectTimer = setTimeout(connect, 2000);
+            if (navigator.onLine && !new URLSearchParams(location.search).has('offline-precache')) net.reconnectTimer = setTimeout(connect, 5000);
         });
 
         net.ws.addEventListener('error', () => setNetStatus('SERVER: CONNECTION ERROR'));
@@ -5810,7 +5825,7 @@ function triggerPlayerHitDamage(amt) {
     if (typeof originalEnter === 'function') {
         window.enterMatchMode = function() {
             originalEnter();
-            setTimeout(() => { if (!net.joined) joinRoom(); }, 100);
+            setTimeout(() => { if (navigator.onLine && !new URLSearchParams(location.search).has('offline-precache') && !net.joined) joinRoom(); }, 100);
         };
     }
     const originalExit = window.exitMatchMode;
@@ -5832,8 +5847,20 @@ function triggerPlayerHitDamage(amt) {
         };
     }
 
-    // Start immediately; if the page is served by this Node server, this connects automatically.
+    // Online lobby is optional. Local matches and AI bots work without a server.
     connect();
+    window.addEventListener('offline', () => {
+        if (net.reconnectTimer) clearTimeout(net.reconnectTimer);
+        net.reconnectTimer = null;
+        net.connected = false;
+        net.joined = false;
+        stopStateSync();
+        if (net.ws) { const ws = net.ws; net.ws = null; try { ws.close(); } catch (_) {} }
+        setNetStatus('SERVER: OFFLINE • LOCAL PLAY');
+    });
+    window.addEventListener('online', () => {
+        if (!new URLSearchParams(location.search).has('offline-precache')) connect();
+    });
 })();
 </script>
 

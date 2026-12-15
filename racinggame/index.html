@@ -1112,6 +1112,11 @@
         }
 
         function joinOnlineRace() {
+            if (!navigator.onLine) {
+                const status = document.getElementById('online-race-status');
+                if (status) status.textContent = 'Offline: choose AI mode to race against local computer drivers.';
+                return;
+            }
             if (onlineRace.ws && (onlineRace.ws.readyState === WebSocket.OPEN || onlineRace.ws.readyState === WebSocket.CONNECTING)) return;
             onlineRace.enabled = true;
             onlineRace.localName = `Racer ${Math.floor(Math.random() * 900 + 100)}`;

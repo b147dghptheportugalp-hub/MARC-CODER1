@@ -161,6 +161,7 @@
                 
                 if (data && data.rates) {
                     exchangeRates = data.rates;
+                    try { localStorage.setItem('marcCoderCurrencyRatesV1', JSON.stringify({ rates: exchangeRates, savedAt: Date.now() })); } catch (_) {}
                     populateDropdowns(Object.keys(exchangeRates));
                     statusMsg.innerText = "Live connection active (All world currencies loaded)";
                     convertCurrency();
@@ -168,9 +169,11 @@
                     statusMsg.innerText = "Failed to load rate matrix.";
                 }
             } catch (error) {
-                statusMsg.innerText = "Network offline. Using fallback defaults.";
-                // Fallback default options if offline
-                exchangeRates = { USD: 1, EUR: 0.92, GBP: 0.79, JPY: 155.0, CAD: 1.36, AUD: 1.50 };
+                // Use the last rate table saved on this device; otherwise use safe starter values.
+                let savedRates = null;
+                try { savedRates = JSON.parse(localStorage.getItem('marcCoderCurrencyRatesV1') || 'null'); } catch (_) {}
+                exchangeRates = savedRates && savedRates.rates ? savedRates.rates : { USD: 1, EUR: 0.92, GBP: 0.79, JPY: 155.0, CAD: 1.36, AUD: 1.50 };
+                statusMsg.innerText = savedRates ? 'Offline: using rates saved on this device (not live).' : 'Offline: using built-in sample rates (not live).';
                 populateDropdowns(Object.keys(exchangeRates));
                 convertCurrency();
             }

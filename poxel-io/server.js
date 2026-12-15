@@ -57,12 +57,21 @@ let nextId = 1;
 
 function json(res, code, data) {
   const body = JSON.stringify(data);
-  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
   res.end(body);
 }
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') return json(res, 200, { ok: true, players: players.size });
+  if (req.url === '/api/rooms') {
+    const list = [...rooms.values()].map(r => ({
+      id: r.id, mode: r.mode, map: r.map, count: r.players.size, max: MAX_PLAYERS,
+      players: [...r.players].map(id => players.get(id)).filter(Boolean)
+        .map(p => ({ name: p.name, kills: p.kills, deaths: p.deaths, team: p.team }))
+        .sort((a, b) => b.kills - a.kills)
+    })).sort((a, b) => b.count - a.count);
+    return json(res, 200, { ok: true, rooms: list });
+  }
   if (req.url === '/api/status') return json(res, 200, { ok: true, players: players.size, rooms: rooms.size });
 
   let pathname;

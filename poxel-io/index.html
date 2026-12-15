@@ -1392,6 +1392,24 @@
             .hud-top-match { top: 10px; padding: 5px 10px; font-size: 0.75rem; }
             #online-leaderboard { top: 10px; right: 10px; width: 150px; padding: 6px 8px; font-size: 8px; }
         }
+        /* Mobile overhaul */
+        html, body { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+        #dpad-cross { display: block; width: 150px; height: 150px; border-radius: 50%; left: calc(28px + env(safe-area-inset-left)); bottom: calc(34px + env(safe-area-inset-bottom)); background: rgba(10,10,14,0.5); border: 2px solid rgba(255,255,255,0.28); }
+        #dpad-cross .dpad-cell, #dpad-center { display: none; }
+        #joy-knob { position: absolute; width: 62px; height: 62px; left: 44px; top: 44px; border-radius: 50%; background: rgba(255,255,255,0.78); pointer-events: none; box-shadow: 0 0 12px rgba(0,229,255,0.5); }
+        .mobile-btn, .mobile-weapon-btn { min-width: 52px; min-height: 52px; }
+        #btn-m-fire { right: calc(28px + env(safe-area-inset-right)); bottom: calc(34px + env(safe-area-inset-bottom)); }
+        #server-browser { position: fixed; inset: 0; z-index: 400; display: none; background: rgba(5,5,10,0.94); color: #fff; font-family: Arial, sans-serif; overflow-y: auto; padding: max(16px, env(safe-area-inset-top)) 16px 24px; }
+        #server-browser.open { display: block; }
+        .sb-wrap { max-width: 720px; margin: 0 auto; }
+        .sb-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+        .sb-head h2 { margin: 0; letter-spacing: 2px; }
+        .sb-btn { background: #00e5ff; color: #001014; border: 0; border-radius: 8px; padding: 11px 16px; font-weight: 800; cursor: pointer; }
+        .sb-btn.alt { background: #222836; color: #fff; }
+        .sb-room { background: #141824; border: 1px solid #2a3144; border-radius: 10px; padding: 12px; margin-top: 10px; }
+        .sb-room-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .sb-tag { font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; background: #2a3144; margin-left: 6px; }
+        .sb-players { margin-top: 8px; font-size: 0.8rem; color: #aab; line-height: 1.6; }
     </style>
 </head>
 <body>
@@ -1400,6 +1418,7 @@
     <div id="damage-vignette"></div>
     <div id="damage-container"></div>
 
+    <div id="server-browser"><div class="sb-wrap"><div class="sb-head"><h2>SERVERS</h2><span><button class="sb-btn" id="sb-quick">QUICK JOIN</button> <button class="sb-btn alt" id="sb-close">CLOSE</button></span></div><div id="sb-list"></div></div></div>
     <div id="lobby-overlay" class="overlay-screen">
         <div class="header-logo">
             <h1>SHOOTER FPS</h1>
@@ -1459,6 +1478,7 @@
                     <button class="mode-toggle-btn" id="mode-btn-team" onclick="setGameMode('team')">TEAM DEATHMATCH</button>
                 </div>
                 <button class="play-big-btn" id="match-play-btn">PLAY MATCH</button>
+                <button class="play-big-btn" id="server-browser-btn" style="margin-top:10px;background:#222836;color:#fff;">SERVER BROWSER</button>
             </div>
         </div>
         <footer class="marc-menu-copyright" role="contentinfo" aria-label="Copyright notice" style="width:min(600px,100%);margin:22px auto 0;padding:0 16px;text-align:center;font-family:Arial,sans-serif;font-size:11px;line-height:1.6;color:#9aa6b8;">
@@ -3153,41 +3173,74 @@ let bulletModelLoadPending = false;
 let bulletModelLoadFailed = false;
 const bulletModelMaterials = new Map();
 
+const gunPaintByPath = {
+    "gun_models/ak47.obj":   { long: 'x', up: 'z', upSign: -1, muzzle: 1, stock: 0x7a4a24, fore: 0x7a4a24, grip: 0x4a2b14, body: 0x3b3f46, barrel: 0x1a1c20, accent: 0xffb300 },
+    "gun_models/mp5.obj":    { long: 'x', up: 'z', upSign: -1, muzzle: 1, stock: 0x22262b, fore: 0x2d3138, grip: 0x15171a, body: 0x363b43, barrel: 0x101214 },
+    "gun_models/sniper.obj": { long: 'x', up: 'z', upSign: -1, muzzle: 1, stock: 0x6b5a3c, fore: 0x8a7b57, grip: 0x4a3f2a, body: 0x8a7b57, barrel: 0x2a2a2a, accent: 0xd32f2f },
+    "gun_models/pistol.obj": { long: 'x', up: 'z', upSign: -1, muzzle: 1, stock: 0x3a3f4a, fore: 0x3a3f4a, grip: 0x1b1d22, body: 0x4b515d, barrel: 0x23262c },
+    "gun_models/smg.obj":    { long: 'z', up: 'y', upSign: 1, muzzle: 1, stock: 0x1f2329, fore: 0x2b3038, grip: 0x14161a, body: 0x383d46, barrel: 0x101214 },
+    "gun_models/lmg.obj":    { long: 'z', up: 'y', upSign: 1, muzzle: 1, stock: 0x2f4a2f, fore: 0x3f5a3a, grip: 0x20291f, body: 0x3f5a3a, barrel: 0x15181a, accent: 0xff8a00 },
+    "gun_models/m82.obj":    { long: 'x', up: 'z', upSign: -1, muzzle: 1, stock: 0x6b5a3c, fore: 0x8a7b57, grip: 0x4a3f2a, body: 0x8a7b57, barrel: 0x2a2a2a, accent: 0xd32f2f },
+    "heavy-smg.obj":         { long: 'x', up: 'y', upSign: 1, muzzle: 1, stock: 0x4a4f5a, fore: 0x5a606c, grip: 0x24272d, body: 0x6a7080, barrel: 0x1c1e22 }
+};
+
+// Paints vertex colours by position so the stock, body, grip and barrel get different colours
+function paintGunVertices(model, spec) {
+    const p = gunPaintByPath[spec.modelPath] ||
+        { long: 'x', up: 'y', upSign: 1, muzzle: 1, stock: 0x30343c, fore: 0x3c414a, grip: 0x1c1e23, body: 0x3c414a, barrel: 0x1a1c20 };
+    const accent = new THREE.Color(p.accent !== undefined ? p.accent : spec.beamColor);
+    const meshes = [];
+    const box = new THREE.Box3();
+    model.traverse(c => {
+        if (c.isMesh && c.geometry) { c.geometry.computeBoundingBox(); box.union(c.geometry.boundingBox); meshes.push(c); }
+    });
+    const lo = box.min[p.long], span = (box.max[p.long] - lo) || 1;
+    const hLo = box.min[p.up], hSpan = (box.max[p.up] - hLo) || 1;
+    const col = {};
+    ['stock', 'fore', 'grip', 'body', 'barrel'].forEach(k => col[k] = new THREE.Color(p[k]));
+    const tmp = new THREE.Color();
+    for (const mesh of meshes) {
+        const geo = mesh.geometry;
+        if (geo.attributes.color) continue;
+        const pos = geo.attributes.position;
+        const colors = new Float32Array(pos.count * 3);
+        const axis = { x: 0, y: 1, z: 2 };
+        for (let i = 0; i < pos.count; i++) {
+            let t = (pos.getComponent(i, axis[p.long]) - lo) / span;
+            if (p.muzzle < 0) t = 1 - t;
+            let h = (pos.getComponent(i, axis[p.up]) - hLo) / hSpan;
+            if (p.upSign < 0) h = 1 - h;
+            if (t > 0.8) tmp.copy(col.barrel);
+            else if (t < 0.22) tmp.copy(col.stock);
+            else if (h < 0.32 && t < 0.72) tmp.copy(col.grip);
+            else if (t > 0.5 && h < 0.62) tmp.copy(col.fore);
+            else tmp.copy(col.body);
+            if (t > 0.62 && t < 0.655 && h > 0.2) tmp.copy(accent);
+            if (h > 0.9 && t > 0.3 && t < 0.8) tmp.multiplyScalar(0.75);
+            colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    }
+}
+
 function applyGunMaterial(model, spec) {
     const material = new THREE.MeshStandardMaterial({
-        color: 0x252a34,
-        metalness: 0.78,
-        roughness: 0.27,
+        color: 0xffffff,
+        vertexColors: true,
+        metalness: 0.35,
+        roughness: 0.5,
         emissive: spec.beamColor,
-        emissiveIntensity: 0.08,
-        side: THREE.DoubleSide,
-        transparent: false,
-        depthWrite: true
+        emissiveIntensity: 0.05,
+        side: THREE.DoubleSide
     });
-
-    if (spec.modelPath === "gun_models/lmg.obj") {
-        const textureLoader = new THREE.TextureLoader();
-        material.map = textureLoader.load("gun_models/minimiColor (2).png", texture => {
-            texture.encoding = THREE.sRGBEncoding;
-            material.needsUpdate = true;
-        });
-        material.normalMap = textureLoader.load("gun_models/minimiNormal (2).png");
-        material.roughnessMap = textureLoader.load("gun_models/minimiRoughness (2).png");
-        material.aoMap = textureLoader.load("gun_models/minimiAO (2).png");
-        material.needsUpdate = true;
-    }
-
+    paintGunVertices(model, spec);
     model.traverse(child => {
         if (!child.isMesh) return;
         child.material = material;
         child.castShadow = true;
         child.receiveShadow = true;
         child.frustumCulled = false;
-        if (child.geometry) {
-            if (!child.geometry.attributes.normal && typeof child.geometry.computeVertexNormals === 'function') {
-                child.geometry.computeVertexNormals();
-            }
-        }
+        if (child.geometry && !child.geometry.attributes.normal) child.geometry.computeVertexNormals();
     });
 }
 
@@ -4321,61 +4374,67 @@ function bindMobileControls() {
     const zoomSlider = document.getElementById('mobile-zoom-slider');
     const zoomValue = document.getElementById('mobile-zoom-value');
 
-    function handleDPadTouch(e) {
-        if (e.cancelable) e.preventDefault();
-        if (!e.touches || e.touches.length === 0) {
-            moveForward = moveBackward = moveLeft = moveRight = false;
-            return;
+    // Floating-style analog joystick: tracks its own finger so other touches never stop movement
+    const joyBase = dpadCross;
+    const knob = document.createElement('div');
+    knob.id = 'joy-knob';
+    joyBase.appendChild(knob);
+    let joyId = null;
+    function joyUpdate(t) {
+        const r = joyBase.getBoundingClientRect();
+        const R = r.width / 2;
+        let dx = t.clientX - (r.left + R), dy = t.clientY - (r.top + R);
+        const d = Math.hypot(dx, dy), lim = R * 0.9;
+        if (d > lim) { dx *= lim / d; dy *= lim / d; }
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        const nx = dx / lim, ny = dy / lim;
+        moveForward = ny < -0.3; moveBackward = ny > 0.3;
+        moveLeft = nx < -0.3; moveRight = nx > 0.3;
+        if (ny < -0.92) isSprinting = true;
+    }
+    function joyReset() {
+        joyId = null;
+        knob.style.transform = '';
+        moveForward = moveBackward = moveLeft = moveRight = false;
+    }
+    function joyTouch(e, ended) {
+        for (const t of e.changedTouches) {
+            if (joyId === null && e.type === 'touchstart' && joyBase.contains(e.target)) joyId = t.identifier;
+            if (t.identifier !== joyId) continue;
+            if (e.type === 'touchend' || e.type === 'touchcancel') joyReset(); else joyUpdate(t);
+            if (e.cancelable) e.preventDefault();
         }
-
-        let up = false, down = false, left = false, right = false;
-        for (let i = 0; i < e.touches.length; i++) {
-            const touch = e.touches[i];
-            const target = document.elementFromPoint(touch.clientX, touch.clientY);
-            if (!target) continue;
-            const id = target.id || (target.parentElement && target.parentElement.id);
-            if (id === 'btn-dpad-up') up = true;
-            if (id === 'btn-dpad-down') down = true;
-            if (id === 'btn-dpad-left') left = true;
-            if (id === 'btn-dpad-right') right = true;
-        }
-
-        moveForward = up;
-        moveBackward = down;
-        moveLeft = left;
-        moveRight = right;
     }
 
+    const handleDPadTouch = joyTouch; // name kept for the bind/unbind bookkeeping
+    let lookId = null;
     function handleLookStart(e) {
-        if (e.touches && e.touches.length > 0) {
-            mobileLookLastX = e.touches[0].clientX;
-            mobileLookLastY = e.touches[0].clientY;
-        }
+        if (lookId !== null) return;
+        const t = e.changedTouches[0];
+        lookId = t.identifier; mobileLookLastX = t.clientX; mobileLookLastY = t.clientY;
     }
 
     function handleLookMove(e) {
-        if (!inMatch || !e.touches || e.touches.length === 0) return;
-        const touch = e.touches[0];
-        if (mobileLookLastX !== null && mobileLookLastY !== null) {
-            const deltaX = touch.clientX - mobileLookLastX;
-            const deltaY = touch.clientY - mobileLookLastY;
-            const sens = 0.006;
-            yaw -= deltaX * sens;
-            pitch -= deltaY * sens;
+        if (!inMatch || lookId === null) return;
+        for (const t of e.changedTouches) {
+            if (t.identifier !== lookId) continue;
+            const sens = 0.0048 * (weaponAimActive ? 0.55 : 1);
+            yaw -= (t.clientX - mobileLookLastX) * sens;
+            pitch -= (t.clientY - mobileLookLastY) * sens;
             pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch));
+            mobileLookLastX = t.clientX; mobileLookLastY = t.clientY;
         }
-        mobileLookLastX = touch.clientX;
-        mobileLookLastY = touch.clientY;
         if (e.cancelable) e.preventDefault();
     }
 
-    function handleLookEnd() {
-        mobileLookLastX = mobileLookLastY = null;
+    function handleLookEnd(e) {
+        for (const t of e.changedTouches) if (t.identifier === lookId) { lookId = null; mobileLookLastX = mobileLookLastY = null; }
     }
 
     function handleFireStart(e) {
         if (e.cancelable) e.preventDefault();
         if (!inMatch) return;
+        if (navigator.vibrate) navigator.vibrate(8);
         fireWeapon();
         if (currentWeaponState && currentWeaponState.style !== 'sniper' && currentWeaponState.style !== 'shotgun') {
             mobileFiringInterval = setInterval(() => {
@@ -4392,12 +4451,10 @@ function bindMobileControls() {
         }
     }
 
-    dpadCross.addEventListener('touchstart', handleDPadTouch, { passive: false });
-    dpadCross.addEventListener('touchmove', handleDPadTouch, { passive: false });
-    dpadCross.addEventListener('touchend', handleDPadTouch, { passive: false });
-    dpadCross.addEventListener('touchcancel', handleDPadTouch, { passive: false });
-    document.addEventListener('touchend', handleDPadTouch, { passive: false });
-    document.addEventListener('touchcancel', handleDPadTouch, { passive: false });
+    dpadCross.addEventListener('touchstart', joyTouch, { passive: false });
+    document.addEventListener('touchmove', joyTouch, { passive: false });
+    document.addEventListener('touchend', joyTouch, { passive: false });
+    document.addEventListener('touchcancel', joyTouch, { passive: false });
 
     function handleDashStart(e) {
         if (e.cancelable) e.preventDefault();
@@ -5469,6 +5526,62 @@ function triggerPlayerHitDamage(amt) {
         const host = location.host || 'localhost:3000';
         return `${protocol}//${host}`;
     }
+
+    // ---- Server browser: lists live rooms so players can join any match with one tap ----
+    function apiBase() { return serverUrl().replace(/^ws/, 'http'); }
+    let sbTimer = null, sbRooms = [];
+    function joinListed(mode, map) {
+        if (typeof selectMap === 'function' && mapsConfig[map]) selectMap(map);
+        setGameMode(mode);
+        closeBrowser();
+        document.getElementById('match-play-btn').click();
+    }
+    function renderBrowser() {
+        const list = document.getElementById('sb-list');
+        list.textContent = '';
+        if (!sbRooms.length) {
+            list.textContent = 'No live matches. Press CLOSE, pick a map and mode, then PLAY MATCH to start one.';
+            return;
+        }
+        for (const r of sbRooms) {
+            const row = document.createElement('div'); row.className = 'sb-room';
+            const top = document.createElement('div'); top.className = 'sb-room-top';
+            const title = document.createElement('div');
+            const mapName = (mapsConfig[r.map] && mapsConfig[r.map].name) || r.map;
+            title.textContent = mapName;
+            const tag = document.createElement('span'); tag.className = 'sb-tag';
+            tag.textContent = (r.mode === 'team' ? 'TDM' : 'FFA') + '  ' + r.count + '/' + r.max;
+            title.appendChild(tag);
+            const btn = document.createElement('button'); btn.className = 'sb-btn';
+            btn.textContent = r.count >= r.max ? 'FULL' : 'JOIN'; btn.disabled = r.count >= r.max;
+            btn.onclick = () => joinListed(r.mode, r.map);
+            top.append(title, btn);
+            const pl = document.createElement('div'); pl.className = 'sb-players';
+            pl.textContent = r.players.map(p => p.name + (p.team ? ' [' + p.team + ']' : '') + ' ' + p.kills + 'K').join('  \u2022  ');
+            row.append(top, pl); list.appendChild(row);
+        }
+    }
+    async function refreshBrowser() {
+        try {
+            const res = await fetch(apiBase() + '/api/rooms', { cache: 'no-store' });
+            sbRooms = (await res.json()).rooms || [];
+        } catch (_) { sbRooms = []; }
+        renderBrowser();
+    }
+    function openBrowser() {
+        document.getElementById('server-browser').classList.add('open');
+        refreshBrowser(); clearInterval(sbTimer); sbTimer = setInterval(refreshBrowser, 3000);
+    }
+    function closeBrowser() {
+        document.getElementById('server-browser').classList.remove('open'); clearInterval(sbTimer);
+    }
+    document.getElementById('server-browser-btn').addEventListener('click', openBrowser);
+    document.getElementById('sb-close').addEventListener('click', closeBrowser);
+    document.getElementById('sb-quick').addEventListener('click', async () => {
+        await refreshBrowser();
+        const open = sbRooms.filter(r => r.count < r.max).sort((a, b) => b.count - a.count)[0];
+        if (open) joinListed(open.mode, open.map); else closeBrowser();
+    });
 
     function connect() {
         if (net.ws && (net.ws.readyState === WebSocket.OPEN || net.ws.readyState === WebSocket.CONNECTING)) return;

@@ -88,7 +88,7 @@
         if (!result.ok) failedPages.push(pages[i]);
       }
       const cacheNames = await caches.keys();
-      const offlineCache = await caches.open('marc-coder-offline-v2');
+      const offlineCache = await caches.open('marc-coder-offline-v3');
       const keys = await offlineCache.keys();
       const shellOk = !!(await offlineCache.match(new URL('index.html', registration.scope).href));
       if (!shellOk) throw new Error('The saved home screen could not be verified. Please retry while online.');

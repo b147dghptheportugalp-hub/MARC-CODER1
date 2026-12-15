@@ -1,0 +1,20 @@
+MARC CODER CLICK / NAVIGATION REPAIR
+
+Replace exactly these three files in your existing myarc2.0 root folder:
+- sw.js
+- offline-manager.js
+- index.html
+
+The previous startup-fix Service Worker used a 2.5-second timeout for all
+navigation requests and could return the cached homepage instead of the game
+page. This version removes that timeout and only uses the saved copy of the
+same requested page when offline. It does not redirect failed game navigations
+to the homepage.
+
+After replacing these files, deploy from the myarc2.0 folder with:
+npx.cmd wrangler pages deploy . --project-name=marc-coder-offline-2026 --branch=main
+
+Then close the Marc Coder app completely and reopen it while online.
+
+This patch does not delete localStorage or Cookie Clicker saves, and it does
+not modify game source files. Multiplayer and server requests remain online-only.

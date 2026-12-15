@@ -898,10 +898,6 @@
         }
 
         function startMultiplayer() {
-            if (!navigator.onLine) {
-                modeStatus.innerText = 'Offline: choose Classic or Play Against Bot.';
-                return;
-            }
             mode = 'multi';
             gameState = 'START';
             matchActive = false;

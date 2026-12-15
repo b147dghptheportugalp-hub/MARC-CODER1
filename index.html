@@ -13,9 +13,7 @@
 <meta name="theme-color" content="#00ffcc">
 <script>
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-      .then(registration => registration.update())
-      .catch(error => console.error('Marc Coder offline worker registration failed:', error));
+    navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
 
@@ -183,16 +181,6 @@ if ('serviceWorker' in navigator) {
 <p class="subtitle">
 Select a game to launch
 </p>
-
-<div class="offline-pack-panel" aria-label="Offline game download">
-  <div class="offline-pack-heading">
-    <span class="offline-pack-icon">⬇</span>
-    <div><strong>OFFLINE GAME PACK</strong><small id="connection-status">CHECKING CONNECTION</small></div>
-  </div>
-  <button id="offline-download-btn" type="button">SAVE GAMES &amp; TOOLS TO THIS DEVICE</button>
-  <p id="offline-pack-status" role="status" aria-live="polite">Checking offline storage…</p>
-  <small class="offline-pack-note">Downloads local game files and supported external libraries. Online multiplayer and live web services still need internet.</small>
-</div>
 
 <div class="search-container">
 <input 
@@ -389,7 +377,6 @@ filterCards();
 console.log("YO EMMANUEL")
 </script>
 
-<script src="offline-manager.js"></script>
 </body>
 </html>
 

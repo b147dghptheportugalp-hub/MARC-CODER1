@@ -376,8 +376,7 @@
             totalClicks: 0,
             timePlayed: 0,
             upgrades: { click: 0, golden: 0, crit: 0, synergy: 0 },
-            buildings: {}, // Populated dynamically
-            lastSavedAt: Date.now()
+            buildings: {} // Populated dynamically
         };
         
         buildingsList.forEach(b => game.buildings[b.id] = 0);
@@ -608,37 +607,21 @@
         }
 
         // --- SAVE/LOAD ---
-        function saveGame(showMessage = true) {
-            game.lastSavedAt = Date.now();
-            try {
-                localStorage.setItem("cookieClickerUltraSave", JSON.stringify(game));
-                if (showMessage) showToast("Game Saved on this device!");
-            } catch (e) {
-                console.error("Cookie Clicker save failed:", e);
-                if (showMessage) showToast("Save unavailable: device storage is full.");
-            }
+        function saveGame() {
+            localStorage.setItem("cookieClickerUltraSave", JSON.stringify(game));
+            showToast("Game Saved!");
         }
 
-        let offlineCookiesEarned = 0;
         function loadGame() {
             const saved = localStorage.getItem("cookieClickerUltraSave");
             if (saved) {
                 try {
                     let parsed = JSON.parse(saved);
                     game = { ...game, ...parsed }; // Merge to keep new buildings if updated
-                    // Calculate production while the app was closed. This is local-only and needs no server.
-                    calculateStats();
-                    const savedAt = Number(parsed.lastSavedAt) || Date.now();
-                    const awaySeconds = Math.max(0, Math.min((Date.now() - savedAt) / 1000, 7 * 24 * 60 * 60));
-                    offlineCookiesEarned = currentCps * awaySeconds;
-                    game.cookies += offlineCookiesEarned;
-                } catch (e) { console.error("Save load failed", e); }
+                } catch (e) { console.error("Save load failed"); }
             }
-            game.lastSavedAt = Date.now();
         }
-        document.getElementById("save-btn").addEventListener("click", () => saveGame(true));
-        window.addEventListener('pagehide', () => saveGame(false));
-        document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(false); });
+        document.getElementById("save-btn").addEventListener("click", saveGame);
 
         // --- LOOPS ---
         setInterval(() => {
@@ -653,14 +636,12 @@
             document.getElementById("stat-time").innerText = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
         }, 1000);
 
-        setInterval(() => saveGame(false), 30000); // Save locally every 30 seconds, including offline
+        setInterval(saveGame, 60000); // Auto-save every minute
 
         // --- INITIALIZATION ---
         initShop();
         loadGame();
         updateUI();
-        if (offlineCookiesEarned > 0) showToast(`Welcome back! +${formatNumber(offlineCookiesEarned)} offline cookies.`);
-        saveGame(false);
         queueGoldenCookie();
 
     </script>

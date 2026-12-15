@@ -168,24 +168,3 @@ h1 {
 .palmon-theme:hover {
     box-shadow: 0 0 15px rgba(106, 17, 203, 0.6);
 }
-
-/* Offline pack installer */
-.offline-pack-panel {
-    width: min(560px, calc(100% - 20px));
-    margin: 0 auto 26px;
-    padding: 16px 18px;
-    border: 1px solid rgba(0,255,204,.42);
-    border-radius: 18px;
-    background: linear-gradient(135deg, rgba(0,255,204,.09), rgba(15,20,35,.92));
-    box-shadow: 0 8px 26px rgba(0,0,0,.22);
-    text-align: left;
-}
-.offline-pack-heading { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
-.offline-pack-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:12px; background:rgba(0,255,204,.14); color:#00ffcc; font-size:24px; }
-.offline-pack-heading strong { display:block; color:#eafffb; font-size:14px; letter-spacing:1.1px; }
-.offline-pack-heading small { display:block; margin-top:3px; color:#00ffcc; font-size:10px; font-weight:800; letter-spacing:1px; }
-#connection-status.offline { color:#ffb86b; }
-#offline-download-btn { width:100%; padding:13px 16px; border:0; border-radius:11px; background:#00ffcc; color:#061416; font-weight:900; letter-spacing:.5px; cursor:pointer; }
-#offline-download-btn:disabled { opacity:.62; cursor:wait; }
-#offline-pack-status { margin:10px 2px 0; color:#e5f4f1; font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
-.offline-pack-note { display:block; margin:8px 2px 0; color:#8c9aa7; font-size:11px; line-height:1.45; }

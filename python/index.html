@@ -60,18 +60,10 @@ for i in range(5):
 <script>
 
 let pyodide;
-window.__PYODIDE_LOAD = null;
 
 async function loadPython(){
-    try {
-        window.__PYODIDE_LOAD = loadPyodide();
-        pyodide = await window.__PYODIDE_LOAD;
-        document.getElementById("output").innerHTML="Python Ready!";
-    } catch (error) {
-        document.getElementById("output").innerHTML = "Python runtime could not load. Connect to the internet once and retry.";
-        console.error("Pyodide failed to load:", error);
-        throw error;
-    }
+    pyodide = await loadPyodide();
+    document.getElementById("output").innerHTML="Python Ready!";
 }
 
 loadPython();

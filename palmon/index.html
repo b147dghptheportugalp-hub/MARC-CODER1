@@ -3416,8 +3416,6 @@ document.getElementById('leaveTeamBtn').addEventListener('click', () => {
 });
 
 function schedulePalmonReconnect(){
-  const offlinePreload = new URLSearchParams(location.search).has('offline-precache');
-  if(offlinePreload || !navigator.onLine) return;
   if(palmonNetwork.reconnectTimer) return;
   const delay = Math.min(30000, 1000 * Math.pow(2, Math.min(palmonNetwork.reconnectAttempts, 5)));
   palmonNetwork.reconnectAttempts++;
@@ -3428,11 +3426,6 @@ function schedulePalmonReconnect(){
 }
 
 function connectPalmonNetwork(){
-  const offlinePreload = new URLSearchParams(location.search).has('offline-precache');
-  if(offlinePreload || !navigator.onLine){
-    palmonNetwork.connected = false;
-    return; // Offline play uses the local world, bots and soldiers; do not contact the server.
-  }
   if(palmonNetwork.ws && (palmonNetwork.ws.readyState===WebSocket.OPEN || palmonNetwork.ws.readyState===WebSocket.CONNECTING)) return;
   if(palmonNetwork.reconnectTimer){ clearTimeout(palmonNetwork.reconnectTimer); palmonNetwork.reconnectTimer=null; }
 
@@ -3861,15 +3854,6 @@ document.getElementById('retryLandscapeBtn')?.addEventListener('click',()=>reque
 
 requestAnimationFrame(loop);
 connectPalmonNetwork();
-window.addEventListener('offline', () => {
-  if(palmonNetwork.reconnectTimer){ clearTimeout(palmonNetwork.reconnectTimer); palmonNetwork.reconnectTimer=null; }
-  if(palmonNetwork.stateTimer){ clearInterval(palmonNetwork.stateTimer); palmonNetwork.stateTimer=null; }
-  palmonNetwork.connected = false;
-  if(palmonNetwork.ws){ const ws=palmonNetwork.ws; palmonNetwork.ws=null; try{ws.close();}catch(_){} }
-});
-window.addEventListener('online', () => {
-  if(!new URLSearchParams(location.search).has('offline-precache')) connectPalmonNetwork();
-});
 
 /* ============================= MOBILE CONTROLS LOGIC ============================= */
 const joyZone = document.getElementById('joystick-zone');

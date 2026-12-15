@@ -715,10 +715,6 @@ function startGame() {
 }
 
 function joinOnlineGame() {
-    if (!navigator.onLine) {
-        document.getElementById('online-lobby-status').textContent = 'Offline: use INITIALIZE to play with local AI ships.';
-        return;
-    }
     onlineNetwork.enabled = true;
     const status = document.getElementById('online-lobby-status');
     status.textContent = 'Connecting to online lobby...';

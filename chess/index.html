@@ -307,7 +307,6 @@ function showOnlineStatus(message) {
 }
 
 function startOnlineQueue() {
-    if (!navigator.onLine) { showOnlineStatus('You are offline. Choose Play vs AI or Play vs a Friend.'); return; }
     if (onlineSocket || waitingForMatch || onlineMatch) return;
     if (location.protocol === 'file:') {
         showOnlineStatus('Online chess needs to be opened from the deployed website.');

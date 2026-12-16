@@ -110,6 +110,11 @@ self.addEventListener('fetch', event => {
     const cachedResponse = await caches.match(event.request, { ignoreSearch: true });
     if (cachedResponse) return cachedResponse;
 
+    if (isNavigationRequest && requestUrl.pathname.endsWith('/')) {
+      const cachedIndex = await caches.match(new URL('index.html', requestUrl).href, { ignoreSearch: true });
+      if (cachedIndex) return cachedIndex;
+    }
+
     try {
       const networkResponse = await fetch(event.request);
       if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {

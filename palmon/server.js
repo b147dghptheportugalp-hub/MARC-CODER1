@@ -232,7 +232,7 @@ function broadcastBuildUpdate(type, build) {
 }
 
 function json(res, code, data) {
-  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
   res.end(JSON.stringify(data));
 }
 

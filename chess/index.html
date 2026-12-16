@@ -306,7 +306,35 @@ function showOnlineStatus(message) {
     onlineStatus.classList.remove('hidden');
 }
 
-function startOnlineQueue() {
+async function wakeRenderService(socketUrl) {
+    const healthUrl = new URL(socketUrl);
+    healthUrl.protocol = healthUrl.protocol === 'wss:' ? 'https:' : 'http:';
+    healthUrl.pathname = '/health';
+    healthUrl.search = '';
+    healthUrl.hash = '';
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 90000);
+    try {
+        const response = await fetch(healthUrl, { cache: 'no-store', signal: controller.signal });
+        if (!response.ok) {
+            throw new Error(`The matchmaking service returned HTTP ${response.status} for /health. Check its Render deployment.`);
+        }
+        const health = await response.json();
+        if (health.ok !== true) throw new Error('The Render service did not identify itself as the chess server. Check its root directory.');
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            throw new Error('The Render service took too long to wake. Check its status and try again.');
+        }
+        if (error instanceof TypeError) {
+            throw new Error('Could not reach the Render matchmaking service. Check its URL and deployment.');
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+async function startOnlineQueue() {
     if (onlineSocket || waitingForMatch || onlineMatch) return;
     if (location.protocol === 'file:') {
         showOnlineStatus('Online chess needs to be opened from the deployed website.');
@@ -314,17 +342,18 @@ function startOnlineQueue() {
     }
 
     playOnlineBtn.disabled = true;
-    showOnlineStatus('Connecting to online matchmaking...');
+    showOnlineStatus('Waking the matchmaking service. Its first start may take up to a minute...');
     const configuredServer = new URLSearchParams(location.search).get('server');
     const serverUrl = configuredServer
         ? configuredServer.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:')
         : `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`;
     let socket;
     try {
+        await wakeRenderService(serverUrl);
         socket = new WebSocket(serverUrl);
-    } catch {
+    } catch (error) {
         playOnlineBtn.disabled = false;
-        showOnlineStatus('Could not connect to online matchmaking. Please try again later.');
+        showOnlineStatus(error.message || 'Could not connect to online matchmaking. Please try again later.');
         return;
     }
     onlineSocket = socket;
@@ -382,7 +411,7 @@ function startOnlineQueue() {
     });
 
     socket.addEventListener('error', () => {
-        showOnlineStatus('Could not connect to online matchmaking. Please try again later.');
+        showOnlineStatus('The server woke up, but the game connection failed. Check the Render service and try again.');
     });
 
     socket.addEventListener('close', () => {

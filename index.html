@@ -13,7 +13,9 @@
 <meta name="theme-color" content="#00ffcc">
 <script>
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').catch(error => {
+        console.error('Could not enable offline games and tools:', error);
+    });
 }
 </script>
 
@@ -253,7 +255,7 @@ autocomplete="off">
 <span class="icon">👾</span> Play shooter fps
 </a>
 
-<a href="flappybird/index.html" class="game-card flappy-theme">
+<a href="flappybird/index.html?server=https%3A%2F%2Fflappybird-online.onrender.com" class="game-card flappy-theme">
 <span class="icon">🐦</span> Play Flappy Bird
 </a>
 

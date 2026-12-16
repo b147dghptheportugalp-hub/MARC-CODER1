@@ -884,7 +884,7 @@ let supplyCrates = [];
 const palmonNetwork = {
   ws: null, id: null, connected: false, teamId: null, teamName: null,
   remotePlayers: new Map(), remoteBuilds: new Map(), serverBuilds: new Map(), knownPlayers: new Map(), serverTeams: [],
-  enemyAuthorityId: null, lastEnemyPublishAt: 0,
+  enemyAuthorityId: null, lastEnemyPublishAt: 0, waking: false, connectionError: null,
   stateTimer: null, reconnectTimer: null, reconnectAttempts: 0, ownerKey: null, afkKicked: false
 };
 
@@ -3382,7 +3382,7 @@ function renderTeamStatus(){
   const leaveButton = document.getElementById('leaveTeamBtn');
   if(status) status.textContent = palmonNetwork.teamId
     ? `YOUR TEAM: ${palmonNetwork.teamName || 'TEAM'} · ${palmonNetwork.teamId}`
-    : (palmonNetwork.connected ? 'You are not in a team. Choose one below or create your own.' : 'Connecting to the multiplayer server...');
+    : (palmonNetwork.connected ? 'You are not in a team. Choose one below or create your own.' : palmonNetwork.connectionError || 'Connecting to the multiplayer server...');
   if(leaveButton) leaveButton.disabled = !palmonNetwork.teamId || !palmonNetwork.connected;
   renderTeamDirectory();
 }
@@ -3425,25 +3425,60 @@ function schedulePalmonReconnect(){
   }, delay);
 }
 
-function connectPalmonNetwork(){
+async function wakePalmonRenderService(socketUrl){
+  const healthUrl = new URL(socketUrl);
+  healthUrl.protocol = healthUrl.protocol === 'wss:' ? 'https:' : 'http:';
+  healthUrl.pathname = '/health';
+  healthUrl.search = '';
+  healthUrl.hash = '';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 90000);
+  try{
+    const response = await fetch(healthUrl, {cache:'no-store',signal:controller.signal});
+    if(!response.ok) throw new Error(`The Render service returned HTTP ${response.status} for /health. Check its deployment.`);
+    const health = await response.json();
+    if(health.ok !== true) throw new Error('The Render service did not identify itself as the Palmon server. Check its root directory.');
+  }catch(error){
+    if(error.name === 'AbortError') throw new Error('The Render service took too long to wake. Check its status and try again.');
+    if(error instanceof TypeError) throw new Error('Could not reach the Render service. Check its URL and deployment.');
+    throw error;
+  }finally{
+    clearTimeout(timeout);
+  }
+}
+
+async function connectPalmonNetwork(){
   if(palmonNetwork.ws && (palmonNetwork.ws.readyState===WebSocket.OPEN || palmonNetwork.ws.readyState===WebSocket.CONNECTING)) return;
+  if(palmonNetwork.waking) return;
   if(palmonNetwork.reconnectTimer){ clearTimeout(palmonNetwork.reconnectTimer); palmonNetwork.reconnectTimer=null; }
 
+  palmonNetwork.waking = true;
+  palmonNetwork.connectionError = 'Waking the Render game server. Its first start may take up to a minute...';
+  renderTeamStatus();
+  const socketUrl = palmonServerUrl();
   let socket;
   try {
-    socket = new WebSocket(palmonServerUrl());
+    await wakePalmonRenderService(socketUrl);
+    socket = new WebSocket(socketUrl);
   } catch(err) {
+    palmonNetwork.waking = false;
+    palmonNetwork.connectionError = err.message || 'Could not wake the Render game server.';
     console.warn('Palmon connection could not start:', err);
+    renderTeamStatus();
     schedulePalmonReconnect();
     return;
   }
+  palmonNetwork.waking = false;
+  palmonNetwork.connectionError = null;
   palmonNetwork.ws = socket;
 
   socket.addEventListener('open', () => {
     if(palmonNetwork.ws!==socket) return;
     palmonNetwork.connected = true;
+    palmonNetwork.connectionError = null;
     palmonNetwork.afkKicked = false;
     palmonNetwork.reconnectAttempts = 0;
+    renderTeamStatus();
     if(palmonNetwork.stateTimer) clearInterval(palmonNetwork.stateTimer);
     sendPalmonMessage({type:'join', name:localStorage.getItem('palmon-name') || 'Palmon Player', ownerKey:getPalmonOwnerKey()});
     palmonNetwork.stateTimer = setInterval(() => {
@@ -3635,6 +3670,7 @@ function connectPalmonNetwork(){
     if(palmonNetwork.ws!==socket) return;
     palmonNetwork.connected = false;
     palmonNetwork.ws = null;
+    palmonNetwork.connectionError = 'Game server connection lost. Reconnecting...';
     palmonNetwork.enemyAuthorityId = null;
     if(palmonNetwork.stateTimer){ clearInterval(palmonNetwork.stateTimer); palmonNetwork.stateTimer=null; }
     palmonNetwork.remotePlayers.clear();

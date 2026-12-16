@@ -204,12 +204,36 @@ function authClient(client, message) {
   }
   const accountId = username.toLowerCase();
   const existing = accounts[accountId];
-  if (message.mode === 'create') {
+  if (message.mode === 'restore') {
+    const recovery = message.recovery;
+    if (existing) {
+      return send(client.ws, { type: 'authError', code: 'ACCOUNT_EXISTS', message: 'That account is already on the server. Log in instead.' });
+    }
+    if (!recovery || recovery.version !== 1 ||
+        typeof recovery.username !== 'string' || recovery.username.toLowerCase() !== accountId ||
+        !Array.isArray(recovery.friends) || recovery.friends.length > 200) {
+      return send(client.ws, { type: 'authError', message: 'This device does not have a valid recovery copy for that account.' });
+    }
+    const recoveredFriends = [...new Set(recovery.friends
+      .map(validName)
+      .map(friendId => friendId.toLowerCase())
+      .filter(friendId => friendId && friendId !== accountId && accounts[friendId]))];
+    accounts[accountId] = { username, friends: recoveredFriends, ...hashPassword(password) };
+    for (const friendId of recoveredFriends) {
+      const friends = accountFriends(friendId);
+      if (!friends.includes(accountId)) friends.push(accountId);
+      accounts[friendId].friends = friends;
+    }
+    saveAccounts();
+  } else if (message.mode === 'create') {
     if (existing) return send(client.ws, { type: 'authError', message: 'That username is already taken.' });
     accounts[accountId] = { username, friends: [], ...hashPassword(password) };
     saveAccounts();
   } else {
-    if (!existing || typeof existing.salt !== 'string' || typeof existing.hash !== 'string') {
+    if (!existing) {
+      return send(client.ws, { type: 'authError', code: 'ACCOUNT_NOT_FOUND', message: 'That account is not currently on the server.' });
+    }
+    if (typeof existing.salt !== 'string' || typeof existing.hash !== 'string') {
       return send(client.ws, { type: 'authError', message: 'Username or password is incorrect.' });
     }
     const attempt = hashPassword(password, existing.salt).hash;

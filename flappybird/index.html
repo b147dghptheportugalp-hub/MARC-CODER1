@@ -353,6 +353,7 @@
         let score = 0;
         let highscore = localStorage.getItem('flappy_highscore_hd') || 0;
         let socket = null;
+        let multiplayerConnecting = false;
         let playerName = '';
         let matchActive = false;
         let matchScore = 0;
@@ -897,7 +898,9 @@
             birdUpdateTimer = window.setInterval(sendBirdState, 100);
         }
 
-        function startMultiplayer() {
+        async function startMultiplayer() {
+            if (multiplayerConnecting || socket) return;
+            multiplayerConnecting = true;
             mode = 'multi';
             gameState = 'START';
             matchActive = false;
@@ -908,12 +911,47 @@
             startScreen.classList.add('hidden');
             gameoverScreen.classList.add('hidden');
             lobbyScreen.classList.remove('hidden');
-            lobbyStatus.innerText = 'Connecting to the match server...';
+            lobbyStatus.innerText = 'Waking the match server. Its first start may take up to a minute...';
             lobbyCountdown.innerText = '';
             lobbyStartBtn.disabled = true;
 
-            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const connection = new WebSocket(protocol + '//' + window.location.host);
+            const configuredServer = new URLSearchParams(location.search).get('server') || window.FLAPPYBIRD_SERVER_URL;
+            const serverUrl = configuredServer
+                ? configuredServer.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:')
+                : `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`;
+            try {
+                const healthUrl = new URL(serverUrl);
+                healthUrl.protocol = healthUrl.protocol === 'wss:' ? 'https:' : 'http:';
+                healthUrl.pathname = '/health';
+                healthUrl.search = '';
+                healthUrl.hash = '';
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 90000);
+                let response;
+                try {
+                    response = await fetch(healthUrl, { cache: 'no-store', signal: controller.signal });
+                } finally {
+                    clearTimeout(timeout);
+                }
+                if (!response.ok) throw new Error(`The match service returned HTTP ${response.status} for /health. Check its Render deployment.`);
+                const health = await response.json();
+                if (health.ok !== true) throw new Error('The Render service did not identify itself as the Flappy Bird server. Check its root directory.');
+            } catch (error) {
+                multiplayerConnecting = false;
+                lobbyStatus.innerText = error.name === 'AbortError'
+                    ? 'The Render match server took too long to wake. Check its status and try again.'
+                    : error.message || 'Could not wake the Render match server. Check its URL and deployment.';
+                return;
+            }
+
+            multiplayerConnecting = false;
+            let connection;
+            try {
+                connection = new WebSocket(serverUrl);
+            } catch (error) {
+                lobbyStatus.innerText = error.message || 'Could not connect to the match server.';
+                return;
+            }
             socket = connection;
             connection.addEventListener('open', () => {
                 if (socket === connection) sendSocket({ type: 'queue' });
@@ -992,6 +1030,7 @@
             connection.addEventListener('close', () => {
                 if (socket === connection) {
                     socket = null;
+                    multiplayerConnecting = false;
                     if (mode === 'multi' && !matchActive && !lobbyScreen.classList.contains('hidden')) {
                         lobbyStatus.innerText = 'Connection closed. Return to the menu and try again.';
                         lobbyStartBtn.disabled = true;

@@ -9,7 +9,7 @@ function send(ws, message) { if (ws.readyState === ws.OPEN) ws.send(JSON.stringi
 function publicPlayer(p) { return { id:p.id, name:p.name, x:p.x, y:p.y, angle:p.angle, energy:p.energy, color:p.color }; }
 function list() { return [...players.values()].map(publicPlayer); }
 function broadcast(message, except = null) { for (const p of players.values()) if (p.id !== except) send(p.ws, message); }
-function json(res, code, data) { res.writeHead(code, {'Content-Type':'application/json','Cache-Control':'no-store'}); res.end(JSON.stringify(data)); }
+function json(res, code, data) { res.writeHead(code, {'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'}); res.end(JSON.stringify(data)); }
 const server = http.createServer((req,res) => {
   if (req.url === '/health') return json(res,200,{ok:true,players:players.size});
   const pathname = decodeURIComponent((req.url || '/').split('?')[0]);

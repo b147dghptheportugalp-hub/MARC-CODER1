@@ -56,9 +56,10 @@
       <input class="text-field" id="usernameInput" required minlength="3" maxlength="24" placeholder="Username" autocomplete="username">
       <input class="text-field" id="passwordInput" required minlength="6" type="password" placeholder="Password" autocomplete="current-password">
       <div class="auth-error" id="authError" role="alert"></div>
+      <button class="quiet" type="button" id="restoreAccountButton" hidden>Restore from this device</button>
       <button class="primary" type="submit" id="authSubmit">Log in</button>
       <button class="quiet" type="button" id="authSwitch">Create a new account</button>
-      <div class="auth-note">Your password is sent securely over HTTPS/WSS and is not saved in this browser. Use the same username and password on each device.</div>
+      <div class="auth-note">This device keeps an encrypted recovery copy of your username and friends, never your password. If server data is lost, use this device and your password to restore; another user could claim your username first. Messages and private groups are not backed up.</div>
       <footer class="marc-menu-copyright" role="contentinfo" aria-label="Copyright notice" style="width:100%;margin:22px auto 0;padding:0;text-align:center;font-family:Arial,sans-serif;font-size:11px;line-height:1.6;color:#9aa6b8;">
         © 2026 Marc Coder. All Rights Reserved.<br>
         All original website code, designs, graphics, text and other creative content are protected by copyright.<br>
@@ -80,17 +81,52 @@
   <script>
     'use strict';
     const $ = id => document.getElementById(id);
-    const messageContainer=$('messageContainer'), inputField=$('messageInput'), authScreen=$('authScreen'), authForm=$('authForm'), authError=$('authError'), callPanel=$('callPanel'), localVideo=$('localVideo'), callGrid=$('callGrid'), callParticipantSelect=$('callParticipantSelect');
+    const messageContainer=$('messageContainer'), inputField=$('messageInput'), authScreen=$('authScreen'), authForm=$('authForm'), authError=$('authError'), restoreAccountButton=$('restoreAccountButton'), callPanel=$('callPanel'), localVideo=$('localVideo'), callGrid=$('callGrid'), callParticipantSelect=$('callParticipantSelect');
     const activeChannel={name:'general-chat'};
     let socket=null, socketGeneration=0, reconnectTimer=null, reconnectDelay=1000, authMode='login', currentUser=null, users=[], friends=[], channelData=[];
     let sessionCredentials=null, pendingAuth=null, localStream=null, microphoneEnabled=true, callVideoEnabled=false, facingMode='user';
+    let recoverySaveQueue=Promise.resolve();
     const peers=new Map(), pendingCandidates=new Map();
     let pendingIncoming=null, toastTimer=null, rtcConfig={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]};
 
     function showToast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200)}
     function setConnection(state,label){const el=$('connectionStatus');el.className='connection '+state;el.textContent=label}
+    function setAuthMode(mode){authMode=mode;$('authSubmit').textContent=mode==='login'?'Log in':'Create account';$('authSwitch').textContent=mode==='login'?'Create a new account':'Back to log in';$('authSubtitle').textContent=mode==='login'?'Log in to your account':'Create your DisApp account';$('passwordInput').autocomplete=mode==='login'?'current-password':'new-password'}
     function send(message){if(socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify(message));return true}return false}
     function saveUsername(name){try{localStorage.setItem('disapp-username',name)}catch(_){}}
+    function recoveryStorageKey(username){return `disapp-recovery-v1:${username.toLowerCase()}`}
+    function hasLocalRecovery(username){try{return !!localStorage.getItem(recoveryStorageKey(username))}catch(error){console.warn('Could not read the local recovery copy:',error);return false}}
+    function encodeBytes(bytes){let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);return btoa(binary)}
+    function decodeBytes(value){const binary=atob(value);return Uint8Array.from(binary,char=>char.charCodeAt(0))}
+    async function deriveRecoveryKey(password,salt){
+      const source=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+      return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},source,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    }
+    function saveLocalRecovery(){
+      const credentials=sessionCredentials;
+      if(!currentUser||!credentials?.password)return;
+      const snapshot={version:1,username:currentUser.username,friends:friends.map(friend=>validName(friend.username||friend)).filter(Boolean).slice(0,200)};
+      recoverySaveQueue=recoverySaveQueue.then(async()=>{
+        const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+        const key=await deriveRecoveryKey(credentials.password,salt);
+        const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(snapshot)));
+        localStorage.setItem(recoveryStorageKey(snapshot.username),JSON.stringify({version:1,salt:encodeBytes(salt),iv:encodeBytes(iv),ciphertext:encodeBytes(new Uint8Array(ciphertext))}));
+      }).catch(error=>{
+        console.error('Could not save the encrypted account recovery copy:',error);
+        showToast('Could not save an account recovery copy on this device.');
+      });
+    }
+    async function readLocalRecovery(username,password){
+      const saved=localStorage.getItem(recoveryStorageKey(username));
+      if(!saved)throw new Error('No recovery copy for this account is saved on this device.');
+      const backup=JSON.parse(saved);
+      if(backup.version!==1)throw new Error('This device recovery copy is not supported.');
+      const key=await deriveRecoveryKey(password,decodeBytes(backup.salt));
+      const plaintext=await crypto.subtle.decrypt({name:'AES-GCM',iv:decodeBytes(backup.iv)},key,decodeBytes(backup.ciphertext));
+      const recovery=JSON.parse(new TextDecoder().decode(plaintext));
+      if(recovery.version!==1||typeof recovery.username!=='string'||recovery.username.toLowerCase()!==username.toLowerCase()||!Array.isArray(recovery.friends)||recovery.friends.length>200)throw new Error('The saved recovery copy is invalid.');
+      return recovery;
+    }
     function formatTime(value){const date=new Date(value);return Number.isNaN(date.getTime())?'':date.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
     function renderMessage(message){const el=document.createElement('article');el.className='message '+(message.userId===socket?.clientId?'sent':'received');const body=document.createElement('div');body.className='message-text';body.textContent=message.text||'';const meta=document.createElement('span');meta.className='timestamp';meta.textContent=`${message.name||'Unknown'} · ${formatTime(message.timestamp)}`;el.append(body,meta);messageContainer.appendChild(el)}
     function showMessages(messages){messageContainer.replaceChildren();(Array.isArray(messages)?messages:[]).forEach(renderMessage);messageContainer.scrollTop=messageContainer.scrollHeight}
@@ -105,17 +141,17 @@
     function closeSidebar(){document.body.classList.remove('sidebar-open')}
     $('menuButton').addEventListener('click',()=>document.body.classList.add('sidebar-open'));$('closeSidebar').addEventListener('click',closeSidebar);$('mobileShade').addEventListener('click',closeSidebar);
     function switchChannel(channel){if(channel===activeChannel.name)return;if(!send({type:'switchChannel',channel}))showToast('Reconnecting…');closeSidebar()}
-    function connect(){if(socket&&[WebSocket.OPEN,WebSocket.CONNECTING].includes(socket.readyState))return;const generation=++socketGeneration;const protocol=location.protocol==='https:'?'wss:':'ws:';setConnection('','Connecting…');socket=new WebSocket(`${protocol}//${location.host}`);socket.onopen=()=>{if(generation!==socketGeneration)return;reconnectDelay=1000;setConnection('online','Connected');const credentials=pendingAuth||sessionCredentials;if(credentials){send({type:'auth',mode:credentials.mode||'login',username:credentials.username,password:credentials.password});pendingAuth=null}};
+    function connect(){if(socket&&[WebSocket.OPEN,WebSocket.CONNECTING].includes(socket.readyState))return;const generation=++socketGeneration;const protocol=location.protocol==='https:'?'wss:':'ws:';setConnection('','Connecting…');socket=new WebSocket(`${protocol}//${location.host}`);socket.onopen=()=>{if(generation!==socketGeneration)return;reconnectDelay=1000;setConnection('online','Connected');const credentials=pendingAuth||sessionCredentials;if(credentials){send({type:'auth',...credentials});pendingAuth=null}};
       socket.onmessage=async event=>{let message;try{message=JSON.parse(event.data)}catch(_){return}await handleServerMessage(message)};
       socket.onerror=()=>setConnection('bad','Connection issue');
       socket.onclose=()=>{if(generation!==socketGeneration)return;setConnection('bad','Disconnected · reconnecting');if(currentUser){cleanupCall(true);const delay=reconnectDelay;reconnectDelay=Math.min(reconnectDelay*1.8,20000);clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connect,delay)}else{clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connect,5000)}};
     }
     async function handleServerMessage(message){
-      if(message.type==='authenticated'){socket.clientId=message.id;currentUser=message.user;const activeCredentials=sessionCredentials||pendingAuth;sessionCredentials=activeCredentials?{username:message.user.username,password:activeCredentials.password,mode:'login'}:null;pendingAuth=null;saveUsername(message.user.username);$('usernameInput').value=message.user.username;$('passwordInput').value='';authScreen.style.display='none';authError.textContent='';friends=normalizeFriends(message.friends);channelData=message.channels||[];activeChannel.name=message.channel||'general-chat';$('channelTitle').textContent=(channelData.find(c=>c.id===activeChannel.name)?.private?'🔒 ':'# ')+(channelData.find(c=>c.id===activeChannel.name)?.name||activeChannel.name);users=message.users||[];renderChannels(channelData);renderGroups();renderFriends();renderUsers();showMessages(message.messages||[]);setConnection('online','Connected');return}
-      if(message.type==='authError'){authError.textContent=message.message||'Could not sign in.';authScreen.style.display='grid';pendingAuth=null;sessionCredentials=null;currentUser=null;return}
+      if(message.type==='authenticated'){socket.clientId=message.id;currentUser=message.user;const activeCredentials=sessionCredentials||pendingAuth;sessionCredentials=activeCredentials?{username:message.user.username,password:activeCredentials.password,mode:'login'}:null;pendingAuth=null;setAuthMode('login');saveUsername(message.user.username);$('usernameInput').value=message.user.username;$('passwordInput').value='';authScreen.style.display='none';authError.textContent='';restoreAccountButton.hidden=true;friends=normalizeFriends(message.friends);channelData=message.channels||[];activeChannel.name=message.channel||'general-chat';$('channelTitle').textContent=(channelData.find(c=>c.id===activeChannel.name)?.private?'🔒 ':'# ')+(channelData.find(c=>c.id===activeChannel.name)?.name||activeChannel.name);users=message.users||[];renderChannels(channelData);renderGroups();renderFriends();renderUsers();showMessages(message.messages||[]);setConnection('online','Connected');saveLocalRecovery();return}
+      if(message.type==='authError'){authError.textContent=message.code==='ACCOUNT_NOT_FOUND'?'This account is no longer on the server. You can restore it from this device if you have a saved recovery copy.':message.message||'Could not sign in.';restoreAccountButton.hidden=message.code!=='ACCOUNT_NOT_FOUND'||!hasLocalRecovery(pendingAuth?.username||$('usernameInput').value.trim());authScreen.style.display='grid';pendingAuth=null;sessionCredentials=null;currentUser=null;return}
       if(message.type==='channelJoined'){activeChannel.name=message.channel;$('channelTitle').textContent=(channelData.find(c=>c.id===activeChannel.name)?.private?'🔒 ':'# ')+(channelData.find(c=>c.id===activeChannel.name)?.name||message.channel);users=message.users||[];showMessages(message.messages||[]);renderChannels(channelData);renderGroups();renderUsers();return}
       if(message.type==='channelsUpdated'){channelData=message.channels||[];renderChannels(channelData);renderGroups();return}
-      if(message.type==='friendsUpdated'){friends=normalizeFriends(message.friends);renderFriends();renderUsers();return}
+      if(message.type==='friendsUpdated'){friends=normalizeFriends(message.friends);renderFriends();renderUsers();saveLocalRecovery();return}
       if(message.type==='error'){showToast(message.message||'Something went wrong.');return}
       if(message.type==='message'){renderMessage(message.message);messageContainer.scrollTop=messageContainer.scrollHeight;return}
       if(message.type==='userJoined'||message.type==='userUpdated'){users=users.filter(u=>u.id!==message.user.id).concat(message.user);renderUsers();return}
@@ -124,8 +160,19 @@
       if(message.type==='iceCandidate'){await handleCandidate(message);return}
       if(message.type==='callEnd'||message.type==='callReject'){removePeer(message.fromId,false);if(message.type==='callReject')showToast(`${message.fromName||'The user'} declined the call.`);return}
     }
-    authForm.addEventListener('submit',event=>{event.preventDefault();authError.textContent='';const username=$('usernameInput').value.trim(),password=$('passwordInput').value;if(!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)){authError.textContent='Use 3–24 letters, numbers, dots, underscores or hyphens.';return}if(password.length<6){authError.textContent='Password must be at least 6 characters.';return}pendingAuth={username,password,mode:authMode};sessionCredentials=pendingAuth;if(socket?.readyState===WebSocket.OPEN){send({type:'auth',...pendingAuth});pendingAuth=null}else{connect();authError.textContent='Connecting…'}});
-    $('authSwitch').addEventListener('click',()=>{authMode=authMode==='login'?'create':'login';$('authSubmit').textContent=authMode==='login'?'Log in':'Create account';$('authSwitch').textContent=authMode==='login'?'Create a new account':'Back to log in';$('authSubtitle').textContent=authMode==='login'?'Log in to your account':'Create your DisApp account';$('passwordInput').autocomplete=authMode==='login'?'current-password':'new-password';authError.textContent=''});
+    authForm.addEventListener('submit',event=>{event.preventDefault();authError.textContent='';restoreAccountButton.hidden=true;const username=$('usernameInput').value.trim(),password=$('passwordInput').value;if(!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)){authError.textContent='Use 3–24 letters, numbers, dots, underscores or hyphens.';return}if(password.length<6){authError.textContent='Password must be at least 6 characters.';return}pendingAuth={username,password,mode:authMode};sessionCredentials=pendingAuth;if(socket?.readyState===WebSocket.OPEN){send({type:'auth',...pendingAuth});pendingAuth=null}else{connect();authError.textContent='Connecting…'}});
+    $('authSwitch').addEventListener('click',()=>{setAuthMode(authMode==='login'?'create':'login');authError.textContent='';restoreAccountButton.hidden=true});
+    restoreAccountButton.addEventListener('click',async()=>{
+      const username=$('usernameInput').value.trim(),password=$('passwordInput').value;
+      if(!password){authError.textContent='Enter your password to unlock this device’s recovery copy.';return}
+      restoreAccountButton.disabled=true;
+      try{
+        const recovery=await readLocalRecovery(username,password);
+        pendingAuth={username,password,mode:'restore',recovery};sessionCredentials=pendingAuth;authError.textContent='Restoring this device’s account copy…';
+        if(socket?.readyState===WebSocket.OPEN){send({type:'auth',...pendingAuth});pendingAuth=null}else connect();
+      }catch(error){authError.textContent=error.name==='OperationError'?'That password could not unlock this device’s recovery copy.':error.message||'Could not read the device recovery copy.'}
+      finally{restoreAccountButton.disabled=false}
+    });
     try{$('usernameInput').value=localStorage.getItem('disapp-username')||''}catch(_){}
     $('channelForm').addEventListener('submit',e=>{e.preventDefault();const input=$('newChannelInput');if(input.value.trim()){send({type:'createChannel',name:input.value.trim()});input.value='';closeSidebar()}});
     $('friendForm').addEventListener('submit',e=>{e.preventDefault();const input=$('friendUsernameInput');if(input.value.trim()){send({type:'addFriend',username:input.value.trim()});input.value=''}});

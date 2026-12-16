@@ -315,8 +315,18 @@ function startOnlineQueue() {
 
     playOnlineBtn.disabled = true;
     showOnlineStatus('Connecting to online matchmaking...');
-    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(`${protocol}//${location.host}`);
+    const configuredServer = new URLSearchParams(location.search).get('server');
+    const serverUrl = configuredServer
+        ? configuredServer.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:')
+        : `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`;
+    let socket;
+    try {
+        socket = new WebSocket(serverUrl);
+    } catch {
+        playOnlineBtn.disabled = false;
+        showOnlineStatus('Could not connect to online matchmaking. Please try again later.');
+        return;
+    }
     onlineSocket = socket;
 
     socket.addEventListener('open', () => {

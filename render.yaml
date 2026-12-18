@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: chess-online
+    name: chess-online-chl2
     runtime: node
     plan: free
     rootDir: chess

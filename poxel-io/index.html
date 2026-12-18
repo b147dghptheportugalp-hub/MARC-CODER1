@@ -8,6 +8,11 @@
     <meta name="theme-color" content="#05050a">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistration('./')
+                .then(registration => registration ? registration.unregister() : false)
+                .catch(error => console.warn('Could not unregister the Poxel service worker:', error));
+        }
         if ('caches' in window) {
             caches.keys()
                 .then(names => Promise.all(names.filter(name => name.startsWith('poxel-io-')).map(name => caches.delete(name))))
@@ -1405,6 +1410,17 @@
         .sb-room-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
         .sb-tag { font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; background: #2a3144; margin-left: 6px; }
         .sb-players { margin-top: 8px; font-size: 0.8rem; color: #aab; line-height: 1.6; }
+        #chat-box { position: fixed; left: 10px; bottom: 190px; width: 250px; z-index: 30; display: none; font: 12px Arial, sans-serif; color: #fff; background: rgba(8,10,16,0.62); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; overflow: hidden; }
+        #chat-box.show { display: block; }
+        #chat-head { display: flex; justify-content: space-between; align-items: center; padding: 3px 6px; background: rgba(0,0,0,0.45); font-weight: 700; letter-spacing: 1px; }
+        #chat-head button { background: #222836; color: #fff; border: 0; border-radius: 5px; margin-left: 4px; padding: 3px 7px; font-size: 11px; cursor: pointer; }
+        #voice-btn.live { background: #00a86b; } #voice-btn.muted { background: #8a3030; }
+        #chat-unread { color: #ffd700; }
+        #chat-log { height: 82px; overflow-y: auto; padding: 4px 6px; word-break: break-word; pointer-events: auto; }
+        #chat-log div { margin-bottom: 2px; } #chat-log .sys { color: #9aa; }
+        #chat-input { width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.5); color: #fff; border: 0; border-top: 1px solid rgba(255,255,255,0.15); padding: 6px; font-size: 16px; outline: none; }
+        #chat-box.min { width: auto; } #chat-box.min #chat-body { display: none; }
+        @media (pointer: coarse) { #chat-box { bottom: auto; top: 56px; width: 210px; } #chat-log { height: 64px; } }
     </style>
 </head>
 <body>
@@ -1702,6 +1718,10 @@
         </div>
     </div>
 
+    <div id="chat-box">
+        <div id="chat-head"><span id="chat-title">CHAT <b id="chat-unread"></b></span><span><button id="voice-btn" type="button" title="Voice chat (hold V to talk)">&#127908; OFF</button><button id="chat-toggle" type="button" title="Minimise chat">&#8211;</button></span></div>
+        <div id="chat-body"><div id="chat-log"></div><input id="chat-input" maxlength="140" placeholder="Enter to chat" autocomplete="off"></div>
+    </div>
     <div id="endmatch-overlay">
         <div class="endmatch-window">
             <h1 id="endmatch-title">MATCH OVER</h1>
@@ -3504,6 +3524,7 @@ document.addEventListener("pointerlockchange", () => {
 });
 
 function enterMatchMode() {
+    loadBulletModelTemplate();
     if (inMatch) return;
     requestLandscapeMode();
     document.getElementById("lobby-overlay").style.display = "none";
@@ -4598,6 +4619,7 @@ function unbindMobileControls() {
     if (!mobileControlsBound || !bindMobileControls.mobileHandlers) return;
 
     const {
+        btnAim,
         handleDPadTouch,
         handleLookStart,
         handleLookMove,
@@ -4770,7 +4792,7 @@ function fireWeapon() {
         triggerExplosionSplash(endPoint, null);
     }
 
-    renderBulletProjectile(startPoint, endPoint, currentWeaponState.beamColor);
+    renderBulletProjectile(startPoint, endPoint, currentWeaponState.beamColor, currentWeaponState.style);
 
     // Auto-revert from an emptied special weapon (e.g. Rocket Launcher) back to the primary loadout
     if (activeWeaponSlot === "special" && currentWeaponState.magAmmo <= 0) {
@@ -4943,7 +4965,7 @@ function loadBulletModelTemplate() {
             }
         });
         model.rotation.y = Math.PI / 2;
-        model.scale.setScalar(0.38 / longestSide);
+        model.scale.setScalar(0.6 / longestSide);
 
         bulletModelTemplate = new THREE.Group();
         bulletModelTemplate.add(model);
@@ -4955,7 +4977,73 @@ function loadBulletModelTemplate() {
     });
 }
 
-function renderBulletProjectile(start, end, colorHex) {
+// ---- Gun sounds (synthesised, no audio files needed) ----
+let audioCtx = null, noiseBuf = null;
+function getAudio() {
+    if (!audioCtx) {
+        try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+            const d = noiseBuf.getChannelData(0);
+            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        } catch (_) { return null; }
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+}
+['pointerdown', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, getAudio, { once: true, passive: true }));
+const gunSoundProfiles = {
+    pistol:  { freq: 3200, dur: 0.09, thump: 170, tail: 0.09, gain: 0.5 },
+    rifle:   { freq: 2400, dur: 0.13, thump: 120, tail: 0.14, gain: 0.6 },
+    smg:     { freq: 3600, dur: 0.07, thump: 200, tail: 0.06, gain: 0.4 },
+    shotgun: { freq: 1500, dur: 0.28, thump: 80,  tail: 0.30, gain: 0.9 },
+    sniper:  { freq: 1800, dur: 0.50, thump: 60,  tail: 0.55, gain: 1.0 },
+    rocket:  { freq: 700,  dur: 0.45, thump: 55,  tail: 0.40, gain: 0.9, sweep: true }
+};
+function playGunSound(style, pos) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const p = gunSoundProfiles[style] || gunSoundProfiles.rifle;
+    let vol = p.gain * 0.35;
+    if (pos && camera) vol *= Math.pow(Math.max(0, 1 - camera.position.distanceTo(pos) / 110), 1.5);
+    if (vol < 0.01) return;
+    const t = ctx.currentTime, pitch = 0.94 + Math.random() * 0.12;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(vol, t);
+    out.gain.exponentialRampToValueAtTime(0.001, t + p.dur + p.tail);
+    out.connect(ctx.destination);
+    const noise = ctx.createBufferSource(); noise.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = p.freq * pitch; bp.Q.value = 0.7;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(1, t); ng.gain.exponentialRampToValueAtTime(0.001, t + p.dur);
+    noise.connect(bp); bp.connect(ng); ng.connect(out);
+    noise.start(t, Math.random() * 0.5, p.dur + 0.05);
+    const osc = ctx.createOscillator();
+    osc.type = p.sweep ? 'sawtooth' : 'sine';
+    osc.frequency.setValueAtTime(p.thump * 2.2 * pitch, t);
+    osc.frequency.exponentialRampToValueAtTime(p.thump * 0.6, t + p.tail);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.9, t); og.gain.exponentialRampToValueAtTime(0.001, t + p.tail);
+    osc.connect(og); og.connect(out);
+    osc.start(t); osc.stop(t + p.tail + 0.05);
+}
+
+// ---- Every bullet uses bullet_model/Bullet.obj and flies from the muzzle to the target ----
+const activeBullets = [];
+const bulletUp = new THREE.Vector3(0, 0, -1);
+function updateBullets(now) {
+    requestAnimationFrame(updateBullets);
+    for (let i = activeBullets.length - 1; i >= 0; i--) {
+        const b = activeBullets[i];
+        const k = Math.min(1, (now - b.t0) / b.dur);
+        b.mesh.position.lerpVectors(b.start, b.end, k);
+        if (k >= 1) { if (scene) scene.remove(b.mesh); activeBullets.splice(i, 1); }
+    }
+}
+requestAnimationFrame(updateBullets);
+
+function renderBulletProjectile(start, end, colorHex, style) {
+    playGunSound(style, start);
     if (!bulletModelTemplate) {
         loadBulletModelTemplate();
         renderLaserTracer(start, end, colorHex);
@@ -4972,11 +5060,14 @@ function renderBulletProjectile(start, end, colorHex) {
         if (child.isMesh) child.material = material;
     });
 
-    const direction = new THREE.Vector3().subVectors(end, start).normalize();
-    bullet.position.copy(start);
-    bullet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), direction);
+    const s0 = start.clone(), e0 = end.clone();
+    const direction = new THREE.Vector3().subVectors(e0, s0);
+    const dist = direction.length();
+    direction.normalize();
+    bullet.position.copy(s0);
+    bullet.quaternion.setFromUnitVectors(bulletUp, direction);
     scene.add(bullet);
-    setTimeout(() => scene.remove(bullet), 100);
+    activeBullets.push({ mesh: bullet, start: s0, end: e0, t0: performance.now(), dur: Math.min(350, Math.max(60, dist / 0.26)) });
 }
 
 function appendKillFeedLog(killer, victim, weaponName) {
@@ -5384,7 +5475,7 @@ function tick() {
                         } else if (targetBot) {
                             applyDamageToBot(targetBot, 25, targetPos, false, bot);
                         }
-                        renderBulletProjectile(bot.mesh.position, targetPos, bulletColor);
+                        renderBulletProjectile(bot.mesh.position, targetPos, bulletColor, 'rifle');
                     } else {
                         // Draw offset shot missed tracer
                         const missOffsetVec = new THREE.Vector3(
@@ -5392,7 +5483,7 @@ function tick() {
                             (Math.random() - 0.5) * 8,
                             (Math.random() - 0.5) * 8
                         ).add(targetPos);
-                        renderBulletProjectile(bot.mesh.position, missOffsetVec, bulletColor);
+                        renderBulletProjectile(bot.mesh.position, missOffsetVec, bulletColor, 'rifle');
                     }
                 }
             } else if (bot.direction.lengthSq() > 0.1) {
@@ -5468,7 +5559,6 @@ function triggerPlayerHitDamage(amt) {
         joined: false,
         stateTimer: null,
         reconnectTimer: null,
-        waking: false,
         remotePlayers: new Map(),
         remoteMeshes: new Map(),
         serverPlayers: [],
@@ -5525,27 +5615,6 @@ function triggerPlayerHitDamage(amt) {
 
     // ---- Server browser: lists live rooms so players can join any match with one tap ----
     function apiBase() { return serverUrl().replace(/^ws/, 'http'); }
-    async function wakeRenderService(socketUrl) {
-        const healthUrl = new URL(socketUrl);
-        healthUrl.protocol = healthUrl.protocol === 'wss:' ? 'https:' : 'http:';
-        healthUrl.pathname = '/health';
-        healthUrl.search = '';
-        healthUrl.hash = '';
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 90000);
-        try {
-            const response = await fetch(healthUrl, { cache: 'no-store', signal: controller.signal });
-            if (!response.ok) throw new Error(`The Render service returned HTTP ${response.status} for /health. Check its deployment.`);
-            const health = await response.json();
-            if (health.ok !== true) throw new Error('The Render service did not identify itself as the Poxel server. Check its root directory.');
-        } catch (error) {
-            if (error.name === 'AbortError') throw new Error('The Render service took too long to wake. Check its status and try again.');
-            if (error instanceof TypeError) throw new Error('Could not reach the Render service. Check its URL and deployment.');
-            throw error;
-        } finally {
-            clearTimeout(timeout);
-        }
-    }
     let sbTimer = null, sbRooms = [];
     function joinListed(mode, map) {
         if (typeof selectMap === 'function' && mapsConfig[map]) selectMap(map);
@@ -5600,21 +5669,143 @@ function triggerPlayerHitDamage(amt) {
         if (open) joinListed(open.mode, open.map); else closeBrowser();
     });
 
-    async function connect() {
-        if (net.waking || (net.ws && (net.ws.readyState === WebSocket.OPEN || net.ws.readyState === WebSocket.CONNECTING))) return;
-        net.waking = true;
-        const target = serverUrl();
-        setNetStatus('SERVER: WAKING RENDER SERVICE');
-        try {
-            await wakeRenderService(target);
-            net.ws = new WebSocket(target);
-        } catch (error) {
-            net.waking = false;
-            setNetStatus(error.message || 'SERVER: UNAVAILABLE');
-            net.reconnectTimer = setTimeout(connect, 10000);
-            return;
+    // ---- Chat ----
+    const chatBox = document.getElementById('chat-box'), chatLog = document.getElementById('chat-log'), chatInput = document.getElementById('chat-input');
+    let unread = 0;
+    function addChat(name, text, team, sys) {
+        const row = document.createElement('div');
+        if (sys) { row.className = 'sys'; row.textContent = text; }
+        else {
+            const n = document.createElement('b');
+            n.textContent = name + ': ';
+            n.style.color = team === 'BLUE' ? '#4db8ff' : team === 'RED' ? '#ff5577' : '#ffd700';
+            row.append(n, document.createTextNode(text));
         }
-        net.waking = false;
+        chatLog.appendChild(row);
+        while (chatLog.children.length > 60) chatLog.firstChild.remove();
+        chatLog.scrollTop = chatLog.scrollHeight;
+        if (chatBox.classList.contains('min')) document.getElementById('chat-unread').textContent = ' (' + (++unread) + ')';
+    }
+    document.getElementById('chat-toggle').addEventListener('click', () => {
+        const min = chatBox.classList.toggle('min');
+        document.getElementById('chat-toggle').textContent = min ? '+' : '\u2013';
+        if (!min) { unread = 0; document.getElementById('chat-unread').textContent = ''; chatLog.scrollTop = chatLog.scrollHeight; }
+    });
+    ['keydown', 'keyup'].forEach(ev => chatInput.addEventListener(ev, e => e.stopPropagation()));
+    function relock() { if (!isTouchDevice && inMatch) { const r = document.body.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } }
+    chatInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+            const text = chatInput.value.trim();
+            if (text) send({ type: 'chat', text });
+            chatInput.value = ''; chatInput.blur(); relock();
+        } else if (e.key === 'Escape') { chatInput.blur(); relock(); }
+    });
+    document.addEventListener('keydown', e => {
+        if (!inMatch || document.activeElement === chatInput) return;
+        if (e.code === 'Enter' || e.code === 'KeyT') {
+            e.preventDefault();
+            chatBox.classList.remove('min'); unread = 0; document.getElementById('chat-unread').textContent = '';
+            pointerLockWasActive = false;
+            if (document.pointerLockElement) document.exitPointerLock();
+            chatInput.focus();
+        } else if (e.code === 'KeyV' && voice.on && !e.repeat) { voice.ptt = true; applyMic(); }
+    });
+    document.addEventListener('keyup', e => { if (e.code === 'KeyV' && voice.on) { voice.ptt = false; applyMic(); } });
+    setInterval(() => chatBox.classList.toggle('show', !!(inMatch && net.joined)), 400);
+
+    // ---- Voice chat (WebRTC, signalled through the game server) ----
+    const voice = { stream: null, on: false, open: false, ptt: false, pcs: new Map(), pend: new Map(), audios: new Map() };
+    const rtcCfg = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+    const idNum = id => parseInt(String(id).slice(1), 10) || 0;
+    function applyMic() {
+        if (voice.stream) voice.stream.getAudioTracks().forEach(t => t.enabled = voice.open || voice.ptt);
+        const b = document.getElementById('voice-btn');
+        b.className = voice.on ? (voice.open || voice.ptt ? 'live' : 'muted') : '';
+        b.innerHTML = voice.on ? (voice.open || voice.ptt ? '&#127908; LIVE' : '&#128263; MUTED') : '&#127908; OFF';
+    }
+    function dropPeer(id) {
+        const pc = voice.pcs.get(id); if (pc) { pc.onicecandidate = pc.ontrack = pc.onconnectionstatechange = null; pc.close(); }
+        voice.pcs.delete(id); voice.pend.delete(id);
+        const a = voice.audios.get(id); if (a) { a.srcObject = null; a.remove(); voice.audios.delete(id); }
+    }
+    async function joinVoice() {
+        try { voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+        catch (_) { addChat('', 'Voice chat needs microphone permission and HTTPS.', null, true); return; }
+        voice.on = true; voice.open = true; applyMic(); send({ type: 'voice', on: true });
+        addChat('', 'Voice chat on. Tap the button to mute, hold V to talk.', null, true);
+    }
+    function leaveVoice() {
+        [...voice.pcs.keys()].forEach(dropPeer);
+        if (voice.stream) voice.stream.getTracks().forEach(t => t.stop());
+        voice.stream = null; voice.on = voice.open = voice.ptt = false; applyMic(); send({ type: 'voice', on: false });
+    }
+    document.getElementById('voice-btn').addEventListener('click', () => {
+        if (!voice.on) joinVoice();
+        else if (voice.open) { voice.open = false; applyMic(); }
+        else if (!voice.ptt) { voice.open = true; applyMic(); }
+    });
+    document.getElementById('voice-btn').addEventListener('dblclick', () => { if (voice.on) leaveVoice(); });
+    function makePc(id) {
+        const pc = new RTCPeerConnection(rtcCfg);
+        voice.stream.getTracks().forEach(t => pc.addTrack(t, voice.stream));
+        pc.onicecandidate = e => { if (e.candidate) send({ type: 'rtc', to: id, kind: 'ice', data: e.candidate }); };
+        pc.ontrack = e => {
+            let a = voice.audios.get(id);
+            if (!a) { a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; document.body.appendChild(a); voice.audios.set(id, a); }
+            a.srcObject = e.streams[0]; a.play().catch(() => {});
+        };
+        pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') dropPeer(id); };
+        voice.pcs.set(id, pc);
+        return pc;
+    }
+    function maintainVoice(players) {
+        const ids = new Set(players.map(p => p.id));
+        for (const id of [...voice.pcs.keys()]) if (!ids.has(id)) dropPeer(id);
+        if (!voice.on) return;
+        for (const p of players) {
+            if (p.id === net.id) continue;
+            const has = voice.pcs.has(p.id);
+            if (!p.voice && has) dropPeer(p.id);
+            else if (p.voice && !has && idNum(net.id) < idNum(p.id)) {
+                const pc = makePc(p.id);
+                pc.createOffer().then(o => pc.setLocalDescription(o))
+                    .then(() => send({ type: 'rtc', to: p.id, kind: 'offer', data: pc.localDescription }))
+                    .catch(() => dropPeer(p.id));
+            }
+        }
+    }
+    async function onRtc(msg) {
+        if (!voice.on) return;
+        try {
+            let pc = voice.pcs.get(msg.from);
+            if (msg.kind === 'offer') {
+                if (pc) dropPeer(msg.from);
+                pc = makePc(msg.from);
+                await pc.setRemoteDescription(msg.data);
+                (voice.pend.get(msg.from) || []).forEach(c => pc.addIceCandidate(c).catch(() => {}));
+                voice.pend.delete(msg.from);
+                await pc.setLocalDescription(await pc.createAnswer());
+                send({ type: 'rtc', to: msg.from, kind: 'answer', data: pc.localDescription });
+            } else if (msg.kind === 'answer' && pc) {
+                await pc.setRemoteDescription(msg.data);
+                (voice.pend.get(msg.from) || []).forEach(c => pc.addIceCandidate(c).catch(() => {}));
+                voice.pend.delete(msg.from);
+            } else if (msg.kind === 'ice') {
+                if (pc && pc.remoteDescription) pc.addIceCandidate(msg.data).catch(() => {});
+                else { if (!voice.pend.has(msg.from)) voice.pend.set(msg.from, []); voice.pend.get(msg.from).push(msg.data); }
+            }
+        } catch (_) { dropPeer(msg.from); }
+    }
+    function extraMessage(msg) {
+        if (msg.type === 'chat') addChat(msg.name, msg.text, msg.team);
+        else if (msg.type === 'snapshot') maintainVoice(msg.players || []);
+        else if (msg.type === 'rtc') onRtc(msg);
+    }
+
+    function connect() {
+        if (net.ws && (net.ws.readyState === WebSocket.OPEN || net.ws.readyState === WebSocket.CONNECTING)) return;
+        setNetStatus('SERVER: CONNECTING');
+        try { net.ws = new WebSocket(serverUrl()); } catch (_) { return; }
 
         net.ws.addEventListener('open', () => {
             net.connected = true;
@@ -5623,6 +5814,7 @@ function triggerPlayerHitDamage(amt) {
             if (net.joined) joinRoom();
         });
 
+        net.ws.addEventListener('message', e => { try { extraMessage(JSON.parse(e.data)); } catch (_) {} });
         net.ws.addEventListener('message', e => {
             let msg;
             try { msg = JSON.parse(e.data); } catch (_) { return; }
@@ -5633,7 +5825,7 @@ function triggerPlayerHitDamage(amt) {
             net.connected = false;
             net.joined = false;
             setNetStatus('SERVER: OFFLINE');
-            net.reconnectTimer = setTimeout(connect, 5000);
+            net.reconnectTimer = setTimeout(connect, 2000);
         });
 
         net.ws.addEventListener('error', () => setNetStatus('SERVER: CONNECTION ERROR'));
@@ -5819,9 +6011,10 @@ function triggerPlayerHitDamage(amt) {
             if (msg.shooterId === net.id) return;
             // Cosmetic tracer for other players.
             if (typeof renderBulletProjectile === 'function' && typeof THREE !== 'undefined' && camera) {
-                const start = new THREE.Vector3(msg.x, msg.y + 1.2, msg.z);
-                const end = start.clone().add(new THREE.Vector3(msg.dx, msg.dy, msg.dz).multiplyScalar(25));
-                renderBulletProjectile(start, end, msg.weaponId === 'w_rapid_fire' ? 0x00ffff : 0xff007f);
+                const start = new THREE.Vector3(msg.x, msg.y - 0.6, msg.z);
+                const end = start.clone().add(new THREE.Vector3(msg.dx, msg.dy, msg.dz).multiplyScalar(60));
+                const ws = (weaponsInventory[msg.weaponId] || {});
+                renderBulletProjectile(start, end, ws.beamColor || 0xff007f, ws.style);
             }
         }
     }

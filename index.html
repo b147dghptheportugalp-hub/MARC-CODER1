@@ -13,9 +13,7 @@
 <meta name="theme-color" content="#00ffcc">
 <script>
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(error => {
-        console.error('Could not enable offline games and tools:', error);
-    });
+    navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
 

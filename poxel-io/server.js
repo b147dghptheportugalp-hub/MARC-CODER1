@@ -157,7 +157,7 @@ function assignTeam(room) {
 }
 
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, maxHp: p.maxHp, kills: p.kills, deaths: p.deaths, streak: p.streak, team: p.team, classId: p.classId, weaponId: p.weaponId, skinId: p.skinId, operatorId: p.operatorId };
+  return { id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, maxHp: p.maxHp, kills: p.kills, deaths: p.deaths, streak: p.streak, team: p.team, classId: p.classId, weaponId: p.weaponId, voice: !!p.voice, skinId: p.skinId, operatorId: p.operatorId };
 }
 
 function sendSnapshot(p) {
@@ -263,6 +263,18 @@ wss.on('connection', (ws, req) => {
       if (msg.type === 'join') joinRoom(p, msg);
       else if (msg.type === 'state') updateState(p, msg);
       else if (msg.type === 'shot') shot(p, msg);
+      else if (msg.type === 'chat' && p.roomId) {
+        const now = Date.now();
+        if (now - (p.lastChat || 0) < 500) return;
+        p.lastChat = now;
+        const text = String(msg.text || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 140);
+        if (text) broadcast(p.roomId, { type: 'chat', id: p.id, name: p.name, team: p.team, text });
+      }
+      else if (msg.type === 'voice') p.voice = !!msg.on;
+      else if (msg.type === 'rtc' && p.roomId) {
+        const t = players.get(String(msg.to));
+        if (t && t.roomId === p.roomId && ['offer', 'answer', 'ice'].includes(msg.kind)) send(t.ws, { type: 'rtc', from: p.id, kind: msg.kind, data: msg.data });
+      }
       else if (msg.type === 'ping') send(ws, { type: 'pong', t: msg.t });
       else if (msg.type === 'leave') {
         const roomId = p.roomId;

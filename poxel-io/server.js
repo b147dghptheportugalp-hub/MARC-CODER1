@@ -61,6 +61,20 @@ function json(res, code, data) {
   res.end(body);
 }
 
+// Index every file by name so model files are found even if they sit in a different folder
+const fileIndex = new Map();
+(function scan(dir, depth) {
+  if (depth > 4) return;
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
+  for (const e of entries) {
+    if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) scan(full, depth + 1);
+    else if (!fileIndex.has(e.name.toLowerCase())) fileIndex.set(e.name.toLowerCase(), full);
+  }
+})(__dirname, 0);
+
 const server = http.createServer((req, res) => {
   if (req.url === '/health') return json(res, 200, { ok: true, players: players.size });
   if (req.url === '/api/rooms') {
@@ -81,12 +95,18 @@ const server = http.createServer((req, res) => {
   const file = path.resolve(__dirname, '.' + pathname);
   if (!file.startsWith(path.resolve(__dirname))) return json(res, 403, { error: 'Forbidden' });
 
-  fs.readFile(file, (err, data) => {
+  const serve = (target, err, data) => {
     if (err) return json(res, 404, { error: 'Not found' });
-    const ext = path.extname(file).toLowerCase();
-    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
+    const ext = path.extname(target).toLowerCase();
+    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.obj': 'text/plain' };
     res.writeHead(200, { 'Content-Type': types[ext] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(data);
+  };
+  fs.readFile(file, (err, data) => {
+    if (!err) return serve(file, null, data);
+    const alt = fileIndex.get(path.basename(file).toLowerCase());
+    if (!alt || !/\.(obj|png|json|mtl)$/i.test(alt)) return serve(file, err);
+    fs.readFile(alt, (e2, d2) => serve(alt, e2, d2));
   });
 });
 

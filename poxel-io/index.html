@@ -3221,9 +3221,9 @@ function paintGunVertices(model, spec) {
         const colors = new Float32Array(pos.count * 3);
         const axis = { x: 0, y: 1, z: 2 };
         for (let i = 0; i < pos.count; i++) {
-            let t = (pos.getComponent(i, axis[p.long]) - lo) / span;
+            let t = (pos.array[i * 3 + axis[p.long]] - lo) / span;
             if (p.muzzle < 0) t = 1 - t;
-            let h = (pos.getComponent(i, axis[p.up]) - hLo) / hSpan;
+            let h = (pos.array[i * 3 + axis[p.up]] - hLo) / hSpan;
             if (p.upSign < 0) h = 1 - h;
             if (t > 0.8) tmp.copy(col.barrel);
             else if (t < 0.22) tmp.copy(col.stock);
@@ -3299,10 +3299,21 @@ function prepareLoadedGunModel(model, spec) {
     return model;
 }
 
+// Tries the listed path first, then the same file in other likely folders
+function expandModelPaths(list) {
+    const out = [];
+    for (const p of list) {
+        const base = p.split('/').pop();
+        [p, base, 'gun_models/' + base, 'bullet_model/' + base, 'models/' + base,
+         'POXEL-IO/' + p, 'poxel-io/' + p, 'POXEL-IO/' + base, 'poxel-io/' + base].forEach(c => { if (!out.includes(c)) out.push(c); });
+    }
+    return out;
+}
+
 function loadGunModel(spec, targetGroup) {
     if (!spec.modelPath || !targetGroup) return;
 
-    const candidates = weaponModelFallbacks[spec.modelPath] || [spec.modelPath];
+    const candidates = expandModelPaths(weaponModelFallbacks[spec.modelPath] || [spec.modelPath]);
 
     const loadCandidate = (index) => {
         const path = candidates[index];
@@ -3335,6 +3346,7 @@ function loadGunModel(spec, targetGroup) {
         }, undefined, () => {
             // Try the next known location instead of silently failing.
             if (index + 1 < candidates.length) loadCandidate(index + 1);
+            else console.warn('Gun model not found anywhere:', candidates[0]);
         });
     };
 
@@ -4953,7 +4965,8 @@ function loadBulletModelTemplate() {
     if (bulletModelTemplate || bulletModelLoadPending || bulletModelLoadFailed) return;
     bulletModelLoadPending = true;
 
-    new THREE.OBJLoader().load("bullet_model/Bullet.obj", model => {
+    const bulletPaths = expandModelPaths(["bullet_model/Bullet.obj"]);
+    const tryBullet = i => new THREE.OBJLoader().load(bulletPaths[i], model => {
         const bounds = new THREE.Box3().setFromObject(model);
         const center = bounds.getCenter(new THREE.Vector3());
         const size = bounds.getSize(new THREE.Vector3());
@@ -4971,10 +4984,12 @@ function loadBulletModelTemplate() {
         bulletModelTemplate.add(model);
         bulletModelLoadPending = false;
     }, undefined, error => {
+        if (i + 1 < bulletPaths.length) return tryBullet(i + 1);
         bulletModelLoadPending = false;
         bulletModelLoadFailed = true;
         console.error("Failed to load bullet model at bullet_model/Bullet.obj", error);
     });
+    tryBullet(0);
 }
 
 // ---- Gun sounds (synthesised, no audio files needed) ----
@@ -5802,7 +5817,29 @@ function triggerPlayerHitDamage(amt) {
         else if (msg.type === 'rtc') onRtc(msg);
     }
 
+    // Render's free tier sleeps. Ping /health until it answers, then connect.
+    let waking = false;
+    async function wakeServer() {
+        if (waking) return;
+        waking = true;
+        setNetStatus('SERVER: WAKING UP (up to 1 min)...');
+        for (let i = 0; i < 60; i++) {
+            try {
+                const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+                const res = await fetch(apiBase() + '/health', { cache: 'no-store', signal: ctl.signal });
+                clearTimeout(t);
+                if (res.ok) { waking = false; net.awake = true; return connect(); }
+            } catch (_) {}
+            await new Promise(r => setTimeout(r, 2500));
+        }
+        waking = false;
+        setNetStatus('SERVER: OFFLINE');
+    }
+    // Keep a free server from going back to sleep while someone has the game open
+    setInterval(() => { if (!document.hidden && net.awake) fetch(apiBase() + '/health', { cache: 'no-store' }).catch(() => {}); }, 4 * 60 * 1000);
+
     function connect() {
+        if (!net.awake) return wakeServer();
         if (net.ws && (net.ws.readyState === WebSocket.OPEN || net.ws.readyState === WebSocket.CONNECTING)) return;
         setNetStatus('SERVER: CONNECTING');
         try { net.ws = new WebSocket(serverUrl()); } catch (_) { return; }
@@ -5824,6 +5861,7 @@ function triggerPlayerHitDamage(amt) {
         net.ws.addEventListener('close', () => {
             net.connected = false;
             net.joined = false;
+            net.awake = false;
             setNetStatus('SERVER: OFFLINE');
             net.reconnectTimer = setTimeout(connect, 2000);
         });

@@ -1421,6 +1421,25 @@
         #chat-input { width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.5); color: #fff; border: 0; border-top: 1px solid rgba(255,255,255,0.15); padding: 6px; font-size: 16px; outline: none; }
         #chat-box.min { width: auto; } #chat-box.min #chat-body { display: none; }
         @media (pointer: coarse) { #chat-box { bottom: auto; top: 56px; width: 210px; } #chat-log { height: 64px; } }
+        /* Mobile v2: smaller, resizable, adjustable */
+        #dpad-cross { width: 128px; height: 128px; scale: var(--ms, 0.85); transform-origin: bottom left; }
+        #joy-knob { width: 54px; height: 54px; left: 37px; top: 37px; }
+        #btn-m-fire, #btn-m-dash { scale: var(--ms, 0.85); transform-origin: bottom right; }
+        #mobile-action-row, #mobile-weapon-row { scale: var(--ms, 0.85); }
+        #mobile-action-row, #btn-m-aim, #btn-m-zoom { transform-origin: bottom left; }
+        #mobile-weapon-row { transform-origin: bottom right; }
+        #mobile-controls button, #dpad-cross { opacity: var(--mo, 0.85); touch-action: none; }
+        .mobile-btn, .mobile-weapon-btn { min-width: 40px; min-height: 40px; font-size: 0.7rem; padding: 6px 8px; }
+        #btn-m-fire { width: 66px; height: 66px; } #btn-m-dash { width: 50px; height: 50px; font-size: 0.65rem; }
+        #btn-m-gear { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); background: rgba(10,10,14,0.55); color: #fff; font-size: 18px; z-index: 26; padding: 0; }
+        #mobile-settings { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(320px, 90vw); max-height: 86vh; overflow-y: auto; z-index: 60; background: rgba(8,10,16,0.95); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 12px; padding: 12px; font: 13px Arial, sans-serif; }
+        #mobile-settings[hidden] { display: none; }
+        #mobile-settings .ms-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; letter-spacing: 2px; }
+        #mobile-settings button { background: #222836; color: #fff; border: 0; border-radius: 6px; padding: 8px 12px; opacity: 1; }
+        #mobile-settings label { display: block; margin: 10px 0 2px; } #mobile-settings label span { float: right; color: #00e5ff; }
+        #mobile-settings input[type=range] { width: 100%; }
+        #mobile-settings #mobile-zoom-panel { position: static; display: block; background: none; border: 0; padding: 0; width: auto; }
+        #ms-reset { width: 100%; margin-top: 12px; }
     </style>
 </head>
 <body>
@@ -1707,7 +1726,9 @@
         <button id="btn-m-fire"></button>
 
         <button id="btn-m-aim" type="button" aria-pressed="false">AIM</button>
-        <button id="btn-m-zoom" type="button" aria-expanded="false">ZOOM SETTINGS</button>
+        <button id="btn-m-gear" type="button" aria-label="Control settings">&#9881;</button>
+        <button id="btn-m-zoom" type="button" aria-expanded="false" style="display:none">ZOOM SETTINGS</button>
+        <div id="mobile-settings" hidden><div class="ms-head"><b>CONTROLS</b><button id="ms-close" type="button">&#10005;</button></div><div id="ms-body"></div><button id="ms-reset" type="button">RESET</button></div>
         <div id="mobile-zoom-panel" hidden>
             <label for="mobile-zoom-slider">
                 <span>WEAPON AIM ZOOM</span>
@@ -3442,7 +3463,7 @@ function updateGunViewModel() {
     }
 
     weaponAimActive = false;
-    targetCameraFov = isTouchDevice ? mobileCameraFov : defaultCameraFov;
+    targetCameraFov = isTouchDevice ? mobilePrefs.fov : defaultCameraFov;
     const spec = weaponsInventory[currentWeaponState.wepId];
     if (!spec) return;
 
@@ -3486,6 +3507,193 @@ let tickStarted = false;
 
 // Touch/mobile device detection
 const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+// Mobile control preferences (device settings, not account data)
+const mobilePrefsDefault = { assist: 0.25, look: 1, aim: 0.55, fov: 92, size: 0.85, opacity: 0.85, invert: false };
+const mobilePrefs = Object.assign({}, mobilePrefsDefault);
+try { Object.assign(mobilePrefs, JSON.parse(localStorage.getItem('poxel-controls') || '{}')); } catch (_) {}
+// Gentle aim assist: while firing or aiming, the view drifts toward the nearest enemy close to the crosshair
+let lastAssistTime = performance.now();
+function aimAssistTick(now) {
+    requestAnimationFrame(aimAssistTick);
+    const dt = Math.min(0.05, (now - lastAssistTime) / 1000);
+    lastAssistTime = now;
+    if (!isTouchDevice || !inMatch || !camera || mobilePrefs.assist <= 0) return;
+    if (!mobileFiringInterval && !weaponAimActive) return;
+
+    const targets = [];
+    for (const b of bots) if (!b.friendly && b.hp > 0 && b.mesh) targets.push(b.mesh.position);
+    if (typeof net !== 'undefined' && net.remoteMeshes) {
+        for (const m of net.remoteMeshes.values()) if (!m.userData.friendly) targets.push(m.position);
+    }
+    const cone = 0.14;       // about 8 degrees around the crosshair
+    let best = null, bestAngle = cone, bestYaw = 0, bestPitch = 0;
+    for (const pos of targets) {
+        const dx = pos.x - camera.position.x, dz = pos.z - camera.position.z;
+        const dy = pos.y + 1.2 - camera.position.y;      // aim at the chest
+        const dist = Math.hypot(dx, dz);
+        if (dist < 1 || dist > 90) continue;
+        const wantYaw = Math.atan2(-dx, -dz), wantPitch = Math.atan2(dy, dist);
+        let ey = wantYaw - yaw;
+        ey = Math.atan2(Math.sin(ey), Math.cos(ey));
+        const ep = wantPitch - pitch;
+        const ang = Math.hypot(ey, ep);
+        if (ang < bestAngle) { bestAngle = ang; best = pos; bestYaw = ey; bestPitch = ep; }
+    }
+    if (!best) return;
+    // 25% setting = a soft pull (about 2 per second), weaker toward the edge of the cone
+    const pull = 1 - Math.exp(-dt * mobilePrefs.assist * 8) ;
+    const falloff = 1 - 0.5 * (bestAngle / cone);
+    yaw += bestYaw * pull * falloff;
+    pitch += bestPitch * pull * falloff;
+    pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch));
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+}
+requestAnimationFrame(aimAssistTick);
+
+// ---- Controller support (PlayStation / Xbox / any standard gamepad) ----
+// R2/RT shoot (hold)   L2/LT zoom (hold)   R1/L1 or RB/LB swap primary and secondary
+// O/B slide   Triangle/Y dash   Cross/A jump   Square/X reload   L3 sprint
+// Left stick move   Right stick look   Select/Back scoreboard   D-pad = weapon slots
+const pad = { prev: [], moving: false, zoom: false, last: performance.now(), toast: null };
+function padToast(text) {
+    if (!pad.toast) {
+        pad.toast = document.createElement('div');
+        pad.toast.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;font:13px Arial;padding:6px 14px;border-radius:8px;z-index:500;display:none';
+        document.body.appendChild(pad.toast);
+    }
+    pad.toast.textContent = text; pad.toast.style.display = 'block';
+    clearTimeout(pad.toast._t); pad.toast._t = setTimeout(() => { pad.toast.style.display = 'none'; }, 2500);
+}
+window.addEventListener('gamepadconnected', e => padToast('Controller connected: ' + e.gamepad.id.slice(0, 40)));
+window.addEventListener('gamepaddisconnected', () => padToast('Controller disconnected'));
+
+function padPoll(now) {
+    requestAnimationFrame(padPoll);
+    const dt = Math.min(0.05, (now - pad.last) / 1000);
+    pad.last = now;
+    const list = navigator.getGamepads ? navigator.getGamepads() : [];
+    const gp = [...list].find(g => g && g.connected);
+    if (!gp) return;
+    const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
+    const down = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
+    const edge = i => down(i) && !pad.prev[i];
+    const dz = (v, d = 0.14) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
+
+    if (inMatch && !typing) {
+        // Movement: left stick
+        const lx = dz(gp.axes[0] || 0, 0.2), ly = dz(gp.axes[1] || 0, 0.2);
+        if (lx || ly) {
+            moveForward = ly < -0.3; moveBackward = ly > 0.3;
+            moveLeft = lx < -0.3; moveRight = lx > 0.3;
+            pad.moving = true;
+        } else if (pad.moving) {
+            moveForward = moveBackward = moveLeft = moveRight = false;
+            if (pad.sprint) isSprinting = false;
+            pad.moving = false;
+        }
+        if (edge(10)) { isSprinting = true; pad.sprint = true; }        // L3 sprint
+        if (ly < -0.95 && pad.sprint) isSprinting = true;
+
+        // Look: right stick
+        const rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
+        if (rx || ry) {
+            const speed = 3.4 * (weaponAimActive ? 0.55 : 1);
+            yaw -= Math.sign(rx) * rx * rx * speed * dt;
+            pitch -= Math.sign(ry) * ry * ry * speed * 0.8 * dt;
+            pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch));
+            camera.rotation.set(pitch, yaw, 0, 'YXZ');
+        }
+
+        // R2 / RT: shoot while held (fireWeapon enforces the fire rate)
+        if (down(7)) {
+            const style = currentWeaponState && currentWeaponState.style;
+            if (style === 'sniper' || style === 'shotgun') { if (edge(7)) fireWeapon(); }
+            else fireWeapon();
+        }
+        // L2 / LT: zoom while held, like right click
+        const zoomHeld = down(6);
+        if (zoomHeld !== pad.zoom) { pad.zoom = zoomHeld; setSniperAim(zoomHeld); }
+
+        // Bumpers: swap between primary and secondary
+        if (edge(4) || edge(5)) switchWeaponSlot(activeWeaponSlot === 'primary' ? 'sidearm' : 'primary');
+        if (edge(1)) attemptSlide();                 // O / B
+        if (edge(3)) attemptDash();                  // Triangle / Y
+        if (edge(0)) performJump();                  // Cross / A
+        if (edge(2)) triggerReload();                // Square / X
+        if (edge(12)) switchWeaponSlot('primary');
+        if (edge(14)) switchWeaponSlot('sidearm');
+        if (edge(15)) switchWeaponSlot('special');
+        if (edge(8)) { const o = document.getElementById('scoreboard-overlay'); if (o.style.display === 'block') o.style.display = 'none'; else renderScoreboard(); }
+    } else if (pad.zoom) { pad.zoom = false; setSniperAim(false); }
+    pad.prev = gp.buttons.map((b, i) => down(i));
+}
+requestAnimationFrame(padPoll);
+
+let wakeLock = null;
+function mobileMatchStart() {
+    try {
+        const el = document.documentElement;
+        if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+        if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {});
+    } catch (_) {}
+}
+function mobileMatchEnd() {
+    try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (_) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && inMatch && isTouchDevice) mobileMatchStart(); });
+
+function buildMobileSettings() {
+    const body = document.getElementById('ms-body');
+    if (!body || body.children.length) return;
+    const defs = [
+        ['assist', 'Aim assist', 0, 0.6, 0.05, v => Math.round(v * 100) + '%'],
+        ['look', 'Look sensitivity', 0.4, 2.5, 0.05, v => v.toFixed(2) + 'x'],
+        ['aim', 'Aim sensitivity', 0.2, 1.2, 0.05, v => Math.round(v * 100) + '%'],
+        ['fov', 'Field of view', 60, 110, 1, v => v + '\u00b0'],
+        ['size', 'Button size', 0.55, 1.2, 0.05, v => Math.round(v * 100) + '%'],
+        ['opacity', 'Button opacity', 0.25, 1, 0.05, v => Math.round(v * 100) + '%']
+    ];
+    const inputs = {};
+    for (const [key, label, min, max, step, fmt] of defs) {
+        const l = document.createElement('label'); l.textContent = label;
+        const val = document.createElement('span'); l.appendChild(val);
+        const inp = document.createElement('input');
+        inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = mobilePrefs[key];
+        val.textContent = fmt(mobilePrefs[key]);
+        inp.addEventListener('input', () => { mobilePrefs[key] = Number(inp.value); val.textContent = fmt(mobilePrefs[key]); applyMobilePrefs(); });
+        body.append(l, inp); inputs[key] = [inp, val, fmt];
+    }
+    const inv = document.createElement('label');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = mobilePrefs.invert;
+    cb.addEventListener('change', () => { mobilePrefs.invert = cb.checked; applyMobilePrefs(); });
+    inv.append(cb, document.createTextNode(' Invert look up/down'));
+    body.appendChild(inv);
+    const zoom = document.getElementById('mobile-zoom-panel');
+    if (zoom) { zoom.hidden = false; body.appendChild(zoom); }
+    document.getElementById('ms-reset').onclick = () => {
+        Object.assign(mobilePrefs, mobilePrefsDefault); cb.checked = false;
+        for (const k in inputs) { inputs[k][0].value = mobilePrefs[k]; inputs[k][1].textContent = inputs[k][2](mobilePrefs[k]); }
+        applyMobilePrefs();
+    };
+}
+window.addEventListener('load', () => {
+    applyMobilePrefs(); buildMobileSettings();
+    const panel = document.getElementById('mobile-settings');
+    document.getElementById('btn-m-gear').addEventListener('click', () => { panel.hidden = !panel.hidden; });
+    document.getElementById('ms-close').addEventListener('click', () => { panel.hidden = true; });
+    ['touchstart', 'touchmove', 'touchend'].forEach(ev => panel.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+});
+
+function applyMobilePrefs() {
+    const root = document.documentElement.style;
+    root.setProperty('--ms', mobilePrefs.size);
+    root.setProperty('--mo', mobilePrefs.opacity);
+    if (isTouchDevice) targetCameraFov = mobilePrefs.fov;
+    try { localStorage.setItem('poxel-controls', JSON.stringify(mobilePrefs)); } catch (_) {}
+}
+
 
 // Initialize Play Trigger: desktop uses Pointer Lock, mobile skips straight into the match
 document.getElementById("match-play-btn").addEventListener("click", () => {
@@ -3618,7 +3826,7 @@ function startGameplayEngine() {
     document.getElementById("hud-streak-count").innerText = "";
     
     camera.position.set(0, 2, 60);
-    targetCameraFov = isTouchDevice ? mobileCameraFov : defaultCameraFov;
+    targetCameraFov = isTouchDevice ? mobilePrefs.fov : defaultCameraFov;
     camera.fov = targetCameraFov;
     camera.updateProjectionMatrix();
     pitch = 0;
@@ -3650,6 +3858,7 @@ function startGameplayEngine() {
     document.addEventListener('keyup', handleKeyInputUp);
 
     if (isTouchDevice) {
+        mobileMatchStart();
         document.getElementById("mobile-controls").style.display = "block";
         document.getElementById("btn-exit-match").style.display = "block";
         document.getElementById("scoreboard-hint").innerText = "Tap the scoreboard icon to view";
@@ -3686,6 +3895,7 @@ function stopGameplayEngine() {
     document.removeEventListener('mouseup', handleSniperAimEnd);
     document.removeEventListener('contextmenu', preventGameContextMenu);
     setSniperAim(false);
+    mobileMatchEnd();
     document.getElementById("mobile-controls").style.display = "none";
     document.getElementById("btn-exit-match").style.display = "none";
     unbindMobileControls();
@@ -4414,7 +4624,7 @@ function bindMobileControls() {
         let dx = t.clientX - (r.left + R), dy = t.clientY - (r.top + R);
         const d = Math.hypot(dx, dy), lim = R * 0.9;
         if (d > lim) { dx *= lim / d; dy *= lim / d; }
-        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        knob.style.transform = `translate(${dx / mobilePrefs.size}px, ${dy / mobilePrefs.size}px)`;
         const nx = dx / lim, ny = dy / lim;
         moveForward = ny < -0.3; moveBackward = ny > 0.3;
         moveLeft = nx < -0.3; moveRight = nx > 0.3;
@@ -4446,12 +4656,13 @@ function bindMobileControls() {
         if (!inMatch || lookId === null) return;
         for (const t of e.changedTouches) {
             if (t.identifier !== lookId) continue;
-            const sens = 0.0048 * (weaponAimActive ? 0.55 : 1);
+            const sens = 0.0048 * mobilePrefs.look * (weaponAimActive ? mobilePrefs.aim : 1);
             yaw -= (t.clientX - mobileLookLastX) * sens;
-            pitch -= (t.clientY - mobileLookLastY) * sens;
+            pitch -= (t.clientY - mobileLookLastY) * sens * (mobilePrefs.invert ? -1 : 1);
             pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch));
             mobileLookLastX = t.clientX; mobileLookLastY = t.clientY;
         }
+        camera.rotation.set(pitch, yaw, 0, 'YXZ');
         if (e.cancelable) e.preventDefault();
     }
 
@@ -5921,6 +6132,7 @@ function triggerPlayerHitDamage(amt) {
         remoteBot.mesh.userData.remotePlayer = true;
         remoteBot.mesh.position.set(p.x, p.y - 2, p.z);
         remoteBot.mesh.rotation.y = (p.yaw || 0) + Math.PI;
+        remoteBot.mesh.userData.friendly = !!remoteBot.friendly;
         remoteBot.mesh.userData.weaponId = p.weaponId;
         return remoteBot.mesh;
     }

@@ -1,7 +1,20 @@
+:root {
+    --bg: #0f1115;
+    --panel: #1a1d24;
+    --line: #2d333f;
+    --muted: #9aa3b2;
+    --light: #eeeed2;
+    --dark: #769656;
+    --accent: #769656;
+    --sq: clamp(34px, min(calc((100vw - 28px) / 8), calc((100vh - 290px) / 8)), 72px);
+}
+
+* { box-sizing: border-box; }
+
 body {
     margin: 0;
-    padding: 0;
-    background-color: #0f1115;
+    padding: 12px;
+    background-color: var(--bg);
     color: #ffffff;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     display: flex;
@@ -10,110 +23,144 @@ body {
     min-height: 100vh;
 }
 
-.game-container {
+.hidden { display: none !important; }
+
+.screen {
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
 }
 
-h1 {
-    margin-bottom: 5px;
-    font-size: 2rem;
-}
+h1 { margin: 0 0 6px; font-size: 2rem; }
+h2 { margin: 0 0 12px; font-size: 1.25rem; }
+.sub { color: var(--muted); margin: 0 0 14px; }
 
-#turn-indicator {
-    font-size: 1.2rem;
-    margin-bottom: 20px;
-    font-weight: bold;
-    letter-spacing: 0.5px;
-}
-
-/* Precise 8x8 structural grid matrix */
-#chessboard {
-    display: grid;
-    grid-template-columns: repeat(8, 65px);
-    grid-template-rows: repeat(8, 65px);
-    border: 4px solid #2d333f;
+/* ---------- buttons ---------- */
+.menu-btn, .ctl-btn, .seg-btn, .level-btn {
+    background-color: var(--panel);
+    border: 2px solid var(--line);
+    color: #fff;
     border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.6);
-}
-
-.square {
-    width: 65px;
-    height: 65px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-size: 2.8rem;
-    cursor: pointer;
-    user-select: none;
-    transition: background-color 0.15s ease;
-}
-
-/* Classic Chess Board Pattern Colors */
-.light { background-color: #eeeed2; }
-.dark { background-color: #769656; }
-
-/* FIX: Team Color Separation */
-.white-piece {
-    color: #ffffff;
-    filter: drop-shadow(0px 2px 3px rgba(0,0,0,0.75));
-}
-
-.black-piece {
-    color: #181818;
-    filter: drop-shadow(0px 0px 2px rgba(255,255,255,0.65));
-}
-
-/* Active Selections and Valid Indicator Indicators */
-.selected {
-    background-color: #baca44 !important;
-}
-
-.valid-move {
-    position: relative;
-}
-
-/* Creates a clean gray indicator dot for open movement paths */
-.valid-move::after {
-    content: '';
-    position: absolute;
-    width: 16px;
-    height: 16px;
-    background-color: rgba(0, 0, 0, 0.2);
-    border-radius: 50%;
-}
-
-.dark.valid-move::after {
-    background-color: rgba(255, 255, 255, 0.35);
-}
-
-/* Changes indicators into a target ring when an enemy capture is possible */
-.valid-move.has-piece::after {
-    width: 52px;
-    height: 52px;
-    border: 4px solid rgba(239, 68, 68, 0.6);
-    background: transparent;
-    border-radius: 50%;
-}
-
-#reset-btn {
-    margin-top: 25px;
-    padding: 12px 24px;
-    background-color: #1a1d24;
-    border: 2px solid #2d333f;
-    color: white;
-    border-radius: 8px;
-    font-size: 1rem;
     font-weight: bold;
     cursor: pointer;
     transition: all 0.2s;
+    font-family: inherit;
+}
+.menu-btn { padding: 15px 30px; margin: 8px 0; width: 240px; font-size: 1.05rem; }
+.menu-btn:hover:not(:disabled), .ctl-btn:hover:not(:disabled) {
+    background-color: var(--accent);
+    border-color: var(--light);
+    transform: scale(1.03);
+}
+.menu-btn:disabled, .ctl-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+.menu-btn.secondary { background: transparent; width: auto; padding: 10px 22px; font-size: 0.95rem; }
+
+#online-status { max-width: 300px; margin: 8px 0; color: #b8c5a5; min-height: 1.2em; }
+
+/* ---------- AI setup ---------- */
+#level-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: min(500px, 92vw);
+    margin-bottom: 16px;
+}
+.level-btn { padding: 12px 12px 12px 56px; text-align: left; position: relative; min-height: 74px; }
+.level-btn .num {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--line); display: flex; align-items: center; justify-content: center; font-size: 1.1rem;
+}
+.level-btn .name { display: block; font-size: 1rem; }
+.level-btn .desc { display: block; font-size: 0.74rem; font-weight: normal; color: var(--muted); margin-top: 2px; line-height: 1.25; }
+.level-btn:hover { border-color: var(--light); }
+.level-btn.active { border-color: var(--light); background: #232a1d; box-shadow: 0 0 0 2px var(--accent) inset; }
+.level-btn.active .num { background: var(--accent); }
+
+.seg-row { display: flex; gap: 8px; margin-bottom: 18px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.seg-row label { color: var(--muted); margin-right: 4px; }
+.seg-btn { padding: 9px 16px; font-size: 0.95rem; }
+.seg-btn.active { background: var(--accent); border-color: var(--light); }
+
+/* ---------- game ---------- */
+.game-container { display: flex; flex-direction: column; align-items: center; text-align: center; }
+#mode-indicator { font-size: 0.9rem; color: var(--muted); margin-bottom: 6px; }
+#turn-indicator { font-size: 1.15rem; margin-bottom: 12px; font-weight: bold; letter-spacing: 0.4px; min-height: 1.5em; }
+
+#chessboard {
+    display: grid;
+    grid-template-columns: repeat(8, var(--sq));
+    grid-template-rows: repeat(8, var(--sq));
+    border: 4px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.6);
+    touch-action: manipulation;
 }
 
-#reset-btn:hover {
-    background-color: #769656;
-    border-color: #eeeed2;
-    transform: scale(1.03);
+.square {
+    width: var(--sq); height: var(--sq);
+    display: flex; justify-content: center; align-items: center;
+    cursor: pointer; user-select: none; position: relative;
+}
+.light { background-color: var(--light); }
+.dark { background-color: var(--dark); }
+
+.piece { font-size: calc(var(--sq) * 0.8); line-height: 1; font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif; }
+.white-piece .piece { color: #ffffff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 3px #000, 0 2px 3px rgba(0,0,0,0.5); }
+.black-piece .piece { color: #1b1b1b; text-shadow: 0 0 1px rgba(255,255,255,0.55), 0 1px 2px rgba(255,255,255,0.25); }
+
+.coord { position: absolute; font-size: calc(var(--sq) * 0.19); font-weight: bold; pointer-events: none; opacity: 0.8; }
+.coord.rank { top: 2px; left: 3px; }
+.coord.file { bottom: 1px; right: 3px; }
+.light .coord { color: var(--dark); }
+.dark .coord { color: var(--light); }
+
+.last-move.light { background-color: #f6f669; }
+.last-move.dark { background-color: #bacb2b; }
+.selected, .selected.light, .selected.dark { background-color: #baca44 !important; box-shadow: inset 0 0 0 3px rgba(255,255,255,0.55); }
+.in-check { background-image: radial-gradient(circle, rgba(255,40,40,0.95) 0%, rgba(255,40,40,0.55) 45%, rgba(255,40,40,0) 75%); }
+
+.valid-move::after {
+    content: ''; position: absolute;
+    width: 28%; height: 28%;
+    background-color: rgba(0, 0, 0, 0.22); border-radius: 50%;
+    pointer-events: none;
+}
+.valid-move.has-piece::after {
+    width: 86%; height: 86%;
+    border: 4px solid rgba(239, 68, 68, 0.65);
+    background: transparent;
+}
+
+#button-row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; justify-content: center; }
+.ctl-btn { padding: 10px 18px; font-size: 0.95rem; }
+
+#offer-box {
+    margin-top: 12px; padding: 10px 14px; background: var(--panel);
+    border: 2px solid var(--line); border-radius: 8px;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center;
+}
+#offer-box .ctl-btn { padding: 6px 14px; }
+
+/* ---------- promotion picker ---------- */
+#promo-modal {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+    display: flex; align-items: center; justify-content: center; z-index: 10;
+}
+#promo-box { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 18px; text-align: center; }
+#promo-choices { display: flex; gap: 10px; margin-top: 10px; }
+.promo-choice {
+    width: 70px; height: 70px; font-size: 2.6rem; background: var(--light);
+    border: 3px solid var(--line); border-radius: 10px; cursor: pointer; line-height: 1;
+    display: flex; align-items: center; justify-content: center; font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif;
+}
+.promo-choice:hover { border-color: var(--accent); background: #fff; }
+.promo-choice.w { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 3px #000; background: var(--dark); }
+.promo-choice.b { color: #1b1b1b; }
+
+@media (max-width: 520px) {
+    #level-grid { grid-template-columns: 1fr; }
+    h1 { font-size: 1.6rem; }
 }

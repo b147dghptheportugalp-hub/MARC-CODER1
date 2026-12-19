@@ -3,214 +3,37 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Simple HTML Chess with Rules</title>
-<style>
-body {
-    margin: 0;
-    padding: 0;
-    background-color: #0f1115;
-    color: #ffffff;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
-}
-
-.game-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-}
-
-h1 {
-    margin-bottom: 5px;
-    font-size: 2rem;
-}
-
-#turn-indicator {
-    font-size: 1.2rem;
-    margin-bottom: 20px;
-    font-weight: bold;
-    letter-spacing: 0.5px;
-}
-
-/* Precise 8x8 structural grid matrix */
-#chessboard {
-    display: grid;
-    grid-template-columns: repeat(8, 65px);
-    grid-template-rows: repeat(8, 65px);
-    border: 4px solid #2d333f;
-    border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.6);
-}
-
-.square {
-    width: 65px;
-    height: 65px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-size: 2.8rem;
-    cursor: pointer;
-    user-select: none;
-    transition: background-color 0.15s ease;
-}
-
-/* Classic Chess Board Pattern Colors */
-.light { background-color: #dbdbdb; }
-.dark { background-color: #808080; }
-
-/* Team Color Separation */
-.white-piece {
-    color: #964D22;
-    filter: drop-shadow(0px 2px 3px rgba(0,0,0,0.75));
-}
-
-.black-piece {
-    color: #181818;
-    filter: drop-shadow(0px 0px 2px rgba(255,255,255,0.65));
-}
-
-/* Active Selections and Valid Indicator Indicators */
-.selected {
-    background-color: #baca44 !important;
-}
-
-.valid-move {
-    position: relative;
-}
-
-/* Creates a clean gray indicator dot for open movement paths */
-.valid-move::after {
-    content: '';
-    position: absolute;
-    width: 16px;
-    height: 16px;
-    background-color: rgba(0, 0, 0, 0.2);
-    border-radius: 50%;
-}
-
-.dark.valid-move::after {
-    background-color: rgba(255, 255, 255, 0.35);
-}
-
-/* Changes indicators into a target ring when an enemy capture is possible */
-.valid-move.has-piece::after {
-    width: 52px;
-    height: 52px;
-    border: 4px solid rgba(239, 68, 68, 0.6);
-    background: transparent;
-    border-radius: 50%;
-}
-
-#reset-btn {
-    margin-top: 25px;
-    padding: 12px 24px;
-    background-color: #1a1d24;
-    border: 2px solid #2d333f;
-    color: white;
-    border-radius: 8px;
-    font-size: 1rem;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-#reset-btn:hover {
-    background-color: #769656;
-    border-color: #eeeed2;
-    transform: scale(1.03);
-}
-
-.hidden {
-    display: none !important;
-}
-
-#menu-screen {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-}
-
-#menu-screen h1 {
-    margin-bottom: 30px;
-}
-
-.menu-btn {
-    padding: 16px 32px;
-    margin: 10px 0;
-    width: 220px;
-    background-color: #1a1d24;
-    border: 2px solid #2d333f;
-    color: white;
-    border-radius: 8px;
-    font-size: 1.05rem;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.menu-btn:hover {
-    background-color: #769656;
-    border-color: #eeeed2;
-    transform: scale(1.03);
-}
-
-.menu-btn:disabled {
-    cursor: wait;
-    opacity: 0.7;
-}
-
-#online-status {
-    max-width: 280px;
-    margin: 8px 0;
-    color: #b8c5a5;
-}
-
-#mode-indicator {
-    font-size: 0.9rem;
-    color: #9aa3b2;
-    margin-bottom: 10px;
-}
-
-#button-row {
-    display: flex;
-    gap: 12px;
-}
-
-#menu-btn {
-    margin-top: 25px;
-    padding: 12px 24px;
-    background-color: #1a1d24;
-    border: 2px solid #2d333f;
-    color: white;
-    border-radius: 8px;
-    font-size: 1rem;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-#menu-btn:hover {
-    background-color: #444c5e;
-    border-color: #eeeed2;
-    transform: scale(1.03);
-}
-</style>
+<title>HTML Chess</title>
+<link rel="stylesheet" href="thework.css">
 </head>
 <body>
-  <div id="menu-screen">
+  <div id="menu-screen" class="screen">
     <h1>HTML Chess</h1>
-    <p style="color:#9aa3b2; margin-bottom: 10px;">Choose how you want to play</p>
-    <button class="menu-btn" onclick="selectMode('ai')">Play vs AI</button>
-    <button class="menu-btn" onclick="selectMode('friend')">Play vs a Friend</button>
-    <button class="menu-btn" id="play-online-btn">Play Online</button>
+
+    <div id="menu-main" class="screen">
+      <p class="sub">Choose how you want to play</p>
+      <button class="menu-btn" id="btn-ai">Play vs Computer</button>
+      <button class="menu-btn" id="btn-friend">Play vs a Friend</button>
+      <button class="menu-btn" id="btn-online">Play Online</button>
+    </div>
+
+    <div id="menu-ai" class="screen hidden">
+      <h2>Play vs Computer</h2>
+      <p class="sub">Pick a difficulty</p>
+      <div id="level-grid"></div>
+      <div class="seg-row" id="color-row">
+        <label>I play as</label>
+        <button class="seg-btn active" data-color="w">White</button>
+        <button class="seg-btn" data-color="r">Random</button>
+        <button class="seg-btn" data-color="b">Black</button>
+      </div>
+      <button class="menu-btn" id="btn-start-ai">Start Game</button>
+      <button class="menu-btn secondary" id="btn-ai-back">Back</button>
+    </div>
+
     <p id="online-status" class="hidden" role="status" aria-live="polite"></p>
-    <button class="menu-btn hidden" id="cancel-queue-btn">Cancel Queue</button>
+    <button class="menu-btn hidden" id="cancel-queue-btn">Cancel</button>
+
     <footer class="marc-menu-copyright" role="contentinfo" aria-label="Copyright notice" style="width:min(600px,100%);margin:22px auto 0;padding:0 16px;text-align:center;font-family:Arial,sans-serif;font-size:11px;line-height:1.6;color:#9aa6b8;">
       © 2026 Marc Coder. All Rights Reserved.<br>
       All original website code, designs, graphics, text and other creative content are protected by copyright.<br>
@@ -222,569 +45,537 @@ h1 {
     <h1>HTML Chess</h1>
     <div id="mode-indicator"></div>
     <div id="turn-indicator">White's Turn</div>
-    <div id="chessboard"></div>
+    <div id="chessboard" aria-label="Chess board"></div>
+    <div id="offer-box" class="hidden"></div>
     <div id="button-row">
-      <button id="reset-btn">Reset Game</button>
-      <button id="menu-btn" onclick="returnToMenu()">Main Menu</button>
+      <button class="ctl-btn" id="new-btn">New Game</button>
+      <button class="ctl-btn" id="undo-btn">Undo</button>
+      <button class="ctl-btn" id="flip-btn">Flip Board</button>
+      <button class="ctl-btn hidden" id="resign-btn">Resign</button>
+      <button class="ctl-btn hidden" id="draw-btn">Offer Draw</button>
+      <button class="ctl-btn hidden" id="rematch-btn">Rematch</button>
+      <button class="ctl-btn" id="menu-btn">Main Menu</button>
     </div>
   </div>
 
+  <div id="promo-modal" class="hidden">
+    <div id="promo-box">
+      <strong>Promote pawn to…</strong>
+      <div id="promo-choices"></div>
+    </div>
+  </div>
+
+<script src="chess-engine.js"></script>
+<script src="chess-ai.js"></script>
 <script>
-const boardElement = document.getElementById('chessboard');
-const turnIndicator = document.getElementById('turn-indicator');
-const resetBtn = document.getElementById('reset-btn');
-const playOnlineBtn = document.getElementById('play-online-btn');
-const cancelQueueBtn = document.getElementById('cancel-queue-btn');
-const onlineStatus = document.getElementById('online-status');
+(function () {
+'use strict';
+const E = ChessEngine, AI = ChessAI;
+const RENDER_WS = 'wss://chess-online-chl2.onrender.com';
+const $ = id => document.getElementById(id);
+const GLYPH = ['', '\u265F', '\u265E', '\u265D', '\u265C', '\u265B', '\u265A'];
+const VS15 = '\uFE0E'; // force text (not emoji) rendering of the pawn glyph
 
-let board = [];
-let turn = 'w'; // 'w' = White, 'b' = Black
-let selectedSquare = null;
-let validMoves = [];
-let gameEnded = false;
-let vsAI = false; // true = human (white) plays against the computer (black)
-let onlineMatch = false;
-let waitingForMatch = false;
-let playerColor = null;
-let onlineSocket = null;
-const AI_COLOR = 'b';
-const AI_MOVE_DELAY = 500; // ms, so the AI's move feels natural instead of instant
-
-// Distinct light and dark chess glyph variants so teams look different
-const pieceSymbols = {
-    w: { r: '♖', n: '♘', b: '♗', q: '♕', k: '♔', p: '♙' },
-    b: { r: '♜', n: '♞', b: '♝', q: '♛', k: '♚', p: '♟' }
+const G = {
+    pos: null, moves: [], legal: [], mode: null, myColor: 0, level: 3, flipped: false,
+    over: false, result: null, sel: -1, targets: [], last: 0,
+    thinking: false, aiId: 0, note: '', opponentGone: false, rematchSent: false
 };
+const setup = { level: 3, color: 'w' };
 
-function initBoard() {
-    board = [
-        [{type:'r', color:'b'}, {type:'n', color:'b'}, {type:'b', color:'b'}, {type:'q', color:'b'}, {type:'k', color:'b'}, {type:'b', color:'b'}, {type:'n', color:'b'}, {type:'r', color:'b'}],
-        [{type:'p', color:'b'}, {type:'p', color:'b'}, {type:'p', color:'b'}, {type:'p', color:'b'}, {type:'p', color:'b'}, {type:'p', color:'b'}, {type:'p', color:'b'}, {type:'p', color:'b'}],
-        [null, null, null, null, null, null, null, null],
-        [null, null, null, null, null, null, null, null],
-        [null, null, null, null, null, null, null, null],
-        [null, null, null, null, null, null, null, null],
-        [{type:'p', color:'w'}, {type:'p', color:'w'}, {type:'p', color:'w'}, {type:'p', color:'w'}, {type:'p', color:'w'}, {type:'p', color:'w'}, {type:'p', color:'w'}, {type:'p', color:'w'}],
-        [{type:'r', color:'w'}, {type:'n', color:'w'}, {type:'b', color:'w'}, {type:'q', color:'w'}, {type:'k', color:'w'}, {type:'b', color:'w'}, {type:'n', color:'w'}, {type:'r', color:'w'}]
-    ];
-    turn = 'w';
-    selectedSquare = null;
-    validMoves = [];
-    gameEnded = false;
-    updateUI();
+// ------------------------------------------------------------------ screens
+function showScreen(name) {
+    $('menu-screen').classList.toggle('hidden', name !== 'menu');
+    $('game-container').classList.toggle('hidden', name !== 'game');
+}
+function menuStatus(text) {
+    const el = $('online-status');
+    el.textContent = text || '';
+    el.classList.toggle('hidden', !text);
+}
+function showCancel(on) { $('cancel-queue-btn').classList.toggle('hidden', !on); }
+function showMenuMain() {
+    $('menu-main').classList.remove('hidden');
+    $('menu-ai').classList.add('hidden');
 }
 
-function selectMode(mode) {
-    vsAI = (mode === 'ai');
-    onlineMatch = false;
-    playerColor = null;
-    document.getElementById('menu-screen').classList.add('hidden');
-    document.getElementById('game-container').classList.remove('hidden');
-    document.getElementById('mode-indicator').innerText = vsAI ? 'Mode: You (White) vs AI (Black)' : 'Mode: Two Players (pass and play)';
-    initBoard();
+// ------------------------------------------------------------------ menu wiring
+(function buildLevelGrid() {
+    const grid = $('level-grid');
+    for (const lvl of Object.keys(AI.LEVELS)) {
+        const cfg = AI.LEVELS[lvl];
+        const b = document.createElement('button');
+        b.className = 'level-btn' + (+lvl === setup.level ? ' active' : '');
+        b.dataset.level = lvl;
+        b.innerHTML = '<span class="num">' + lvl + '</span><span class="name">' + cfg.name +
+                      '</span><span class="desc">' + cfg.desc + '</span>';
+        b.addEventListener('click', () => {
+            setup.level = +lvl;
+            grid.querySelectorAll('.level-btn').forEach(x => x.classList.toggle('active', x === b));
+        });
+        grid.appendChild(b);
+    }
+})();
+$('color-row').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => {
+    setup.color = b.dataset.color;
+    $('color-row').querySelectorAll('.seg-btn').forEach(x => x.classList.toggle('active', x === b));
+}));
+$('btn-ai').addEventListener('click', () => {
+    $('menu-main').classList.add('hidden'); $('menu-ai').classList.remove('hidden'); menuStatus('');
+});
+$('btn-ai-back').addEventListener('click', showMenuMain);
+$('btn-start-ai').addEventListener('click', () => {
+    const color = setup.color === 'r' ? (Math.random() < 0.5 ? 0 : 1) : (setup.color === 'w' ? 0 : 1);
+    startGame({ mode: 'ai', myColor: color, level: setup.level });
+});
+$('btn-friend').addEventListener('click', () => startGame({ mode: 'friend' }));
+$('btn-online').addEventListener('click', startOnline);
+$('cancel-queue-btn').addEventListener('click', () => { leaveOnline(true); menuStatus(''); });
+
+// ------------------------------------------------------------------ game lifecycle
+function startGame(o) {
+    G.aiId++; G.thinking = false;
+    G.mode = o.mode;
+    G.myColor = o.mode === 'friend' ? null : o.myColor;
+    if (o.level) G.level = o.level;
+    G.pos = new E.Position(); G.moves = []; G.legal = G.pos.legalMoves();
+    G.over = false; G.result = null; G.sel = -1; G.targets = []; G.last = 0;
+    G.note = ''; G.opponentGone = false; G.rematchSent = false;
+    G.flipped = G.myColor === 1;
+    clearOffer(); hidePromo();
+    showScreen('game');
+    render();
+    if (G.mode === 'ai' && G.pos.turn !== G.myColor) requestAI();
+}
+
+function loadMoves(list) {
+    G.pos = new E.Position(); G.moves = [];
+    for (const o of list) {
+        const m = G.pos.parseMove(o.from, o.to, o.promo);
+        if (!m) break;
+        G.pos.make(m); G.moves.push(m);
+    }
+    G.last = G.moves.length ? G.moves[G.moves.length - 1] : 0;
+    G.legal = G.pos.legalMoves(); G.sel = -1; G.targets = [];
+    G.over = false; G.result = null;
+    const st = G.pos.status(G.legal);
+    if (st.over) finish(st.reason, st.winner); else render();
+}
+
+function finish(reason, winner) {
+    G.over = true; G.result = { reason, winner }; G.thinking = false; G.aiId++;
+    G.sel = -1; G.targets = []; clearOffer(); hidePromo();
+    render();
 }
 
 function returnToMenu() {
-    if (onlineSocket && onlineSocket.readyState === WebSocket.OPEN && (waitingForMatch || onlineMatch)) {
-        onlineSocket.send(JSON.stringify({ type: 'leave' }));
-    }
-    waitingForMatch = false;
-    onlineMatch = false;
-    playerColor = null;
-    if (onlineSocket) {
-        onlineSocket.close();
-        onlineSocket = null;
-    }
-    playOnlineBtn.disabled = false;
-    cancelQueueBtn.classList.add('hidden');
-    document.getElementById('game-container').classList.add('hidden');
-    document.getElementById('menu-screen').classList.remove('hidden');
+    G.aiId++; G.thinking = false; hidePromo(); clearOffer();
+    leaveOnline(true);
+    G.mode = null;
+    showScreen('menu'); showMenuMain(); menuStatus('');
 }
 
-function showOnlineStatus(message) {
-    onlineStatus.innerText = message;
-    onlineStatus.classList.remove('hidden');
+// ------------------------------------------------------------------ rendering
+function resultText() {
+    const { reason, winner } = G.result;
+    const names = { w: 'White', b: 'Black' };
+    if (!winner) return 'Draw by ' + reason + '.';
+    const me = G.myColor === null ? null : (G.myColor === 0 ? 'w' : 'b');
+    const who = me ? (winner === me ? 'You win!' : 'You lose.') : names[winner] + ' wins!';
+    if (reason === 'checkmate') return 'Checkmate! ' + who;
+    if (reason === 'resignation') return (me ? (winner === me ? 'Your opponent resigned. ' : 'You resigned. ') : names[OTHER(winner)] + ' resigned. ') + who;
+    if (reason === 'opponent left') return 'Your opponent left the game. ' + who;
+    if (reason === 'disconnected') return 'You were disconnected for too long. ' + who;
+    return who;
+}
+const OTHER = c => (c === 'w' ? 'b' : 'w');
+
+function statusText() {
+    if (G.over) return resultText();
+    const pos = G.pos;
+    let s;
+    if (G.mode === 'ai') {
+        s = G.thinking ? AI.LEVELS[G.level].name + ' is thinking\u2026'
+                       : (pos.turn === G.myColor ? 'Your turn' : '\u2026');
+    } else if (G.mode === 'online') {
+        s = pos.turn === G.myColor ? 'Your turn' : "Opponent's turn";
+    } else {
+        s = (pos.turn === 0 ? "White's" : "Black's") + ' turn';
+    }
+    if (pos.inCheck(pos.turn)) s += ' \u2014 Check!';
+    if (G.note) s += ' (' + G.note + ')';
+    return s;
 }
 
-async function wakeRenderService(socketUrl) {
-    const healthUrl = new URL(socketUrl);
-    healthUrl.protocol = healthUrl.protocol === 'wss:' ? 'https:' : 'http:';
-    healthUrl.pathname = '/health';
-    healthUrl.search = '';
-    healthUrl.hash = '';
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 90000);
+function modeLabel() {
+    const c = G.myColor === 0 ? 'White' : 'Black';
+    if (G.mode === 'ai') return 'Mode: You (' + c + ') vs ' + AI.LEVELS[G.level].name + ' \u2014 Level ' + G.level;
+    if (G.mode === 'online') return 'Mode: Online \u2014 you are ' + c;
+    return 'Mode: Two Players (pass and play)';
+}
+
+function render() {
+    if (!G.pos) return;
+    const pos = G.pos, board = $('chessboard');
+    const lastFrom = G.last ? G.last & 63 : -1, lastTo = G.last ? (G.last >> 6) & 63 : -1;
+    const checkSq = pos.inCheck(pos.turn) ? pos.kingSq[pos.turn] : -1;
+    const selPiece = G.sel >= 0 ? Math.abs(pos.sq[G.sel]) : 0;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 64; i++) {
+        const s = G.flipped ? 63 - i : i, p = pos.sq[s];
+        const d = document.createElement('div');
+        d.className = 'square ' + ((((s >> 3) + (s & 7)) % 2 === 0) ? 'light' : 'dark');
+        d.dataset.sq = s;
+        if (s === lastFrom || s === lastTo) d.classList.add('last-move');
+        if (s === G.sel) d.classList.add('selected');
+        if (s === checkSq) d.classList.add('in-check');
+        if (p) {
+            d.classList.add(p > 0 ? 'white-piece' : 'black-piece');
+            const span = document.createElement('span');
+            span.className = 'piece';
+            span.textContent = GLYPH[Math.abs(p)] + VS15;
+            d.appendChild(span);
+        }
+        if (G.targets.indexOf(s) !== -1) {
+            d.classList.add('valid-move');
+            if (p || (selPiece === 1 && (s & 7) !== (G.sel & 7))) d.classList.add('has-piece');
+        }
+        if (i % 8 === 0) { const c = document.createElement('span'); c.className = 'coord rank'; c.textContent = 8 - (s >> 3); d.appendChild(c); }
+        if (i >= 56) { const c = document.createElement('span'); c.className = 'coord file'; c.textContent = 'abcdefgh'[s & 7]; d.appendChild(c); }
+        frag.appendChild(d);
+    }
+    board.replaceChildren(frag);
+    $('turn-indicator').textContent = statusText();
+    $('turn-indicator').style.color = G.over ? '#f0d264' : (pos.turn === 0 ? '#eeeed2' : '#9cc47a');
+    $('mode-indicator').textContent = modeLabel();
+    updateButtons();
+}
+
+function updateButtons() {
+    const online = G.mode === 'online';
+    $('new-btn').classList.toggle('hidden', online);
+    $('undo-btn').classList.toggle('hidden', online);
+    $('resign-btn').classList.toggle('hidden', !(online && !G.over));
+    $('draw-btn').classList.toggle('hidden', !(online && !G.over));
+    const rm = $('rematch-btn');
+    rm.classList.toggle('hidden', !(online && G.over && !G.opponentGone));
+    rm.disabled = G.rematchSent;
+    rm.textContent = G.rematchSent ? 'Rematch requested\u2026' : 'Rematch';
+    $('undo-btn').disabled = G.moves.length === 0;
+}
+
+// ------------------------------------------------------------------ input
+function canMove() {
+    if (!G.pos || G.over || G.thinking) return false;
+    if (G.mode === 'friend') return true;
+    if (G.pos.turn !== G.myColor) return false;
+    if (G.mode === 'online' && !(Net.ws && Net.ws.readyState === 1)) return false;
+    return true;
+}
+
+$('chessboard').addEventListener('click', e => {
+    const el = e.target.closest('.square');
+    if (el) handleSquare(+el.dataset.sq);
+});
+
+function handleSquare(s) {
+    if (!canMove()) return;
+    const pos = G.pos, p = pos.sq[s];
+    if (G.sel >= 0 && G.targets.indexOf(s) !== -1) { attemptMove(G.sel, s); return; }
+    if (p && (p > 0 ? 0 : 1) === pos.turn && s !== G.sel) {
+        G.sel = s;
+        G.targets = [];
+        for (const m of G.legal) if ((m & 63) === s) { const t = (m >> 6) & 63; if (G.targets.indexOf(t) === -1) G.targets.push(t); }
+    } else { G.sel = -1; G.targets = []; }
+    render();
+}
+
+function attemptMove(from, to) {
+    const cands = G.legal.filter(m => (m & 63) === from && ((m >> 6) & 63) === to);
+    if (!cands.length) return;
+    if (cands.length === 1) { doMove(cands[0]); return; }
+    showPromo(cands);
+}
+
+function doMove(m, remote) {
+    G.pos.make(m); G.moves.push(m); G.last = m;
+    G.sel = -1; G.targets = []; G.note = ''; clearOffer();
+    G.legal = G.pos.legalMoves();
+    if (G.mode === 'online' && !remote) netSend(Object.assign({ type: 'move' }, E.moveInfo(m)));
+    const st = G.pos.status(G.legal);
+    if (st.over) { finish(st.reason, st.winner); return; }
+    render();
+    if (G.mode === 'ai' && G.pos.turn !== G.myColor) requestAI();
+}
+
+// promotion picker
+function showPromo(cands) {
+    const box = $('promo-choices'); box.innerHTML = '';
+    const white = G.pos.turn === 0;
+    for (const m of cands) {
+        const b = document.createElement('button');
+        b.className = 'promo-choice ' + (white ? 'w' : 'b');
+        b.textContent = GLYPH[(m >> 12) & 7] + VS15;
+        b.addEventListener('click', () => { hidePromo(); doMove(m); });
+        box.appendChild(b);
+    }
+    $('promo-modal').classList.remove('hidden');
+}
+function hidePromo() { $('promo-modal').classList.add('hidden'); }
+$('promo-modal').addEventListener('click', e => { if (e.target === $('promo-modal')) { hidePromo(); G.sel = -1; G.targets = []; render(); } });
+
+// ------------------------------------------------------------------ AI (Web Worker with in-page fallback)
+let worker = null, workerBroken = false, pendingAI = null;
+
+function getWorker() {
+    if (worker || workerBroken) return worker;
     try {
-        const response = await fetch(healthUrl, { cache: 'no-store', signal: controller.signal });
-        if (!response.ok) {
-            throw new Error(`The matchmaking service returned HTTP ${response.status} for /health. Check its Render deployment.`);
-        }
-        const health = await response.json();
-        if (health.ok !== true) throw new Error('The Render service did not identify itself as the chess server. Check its root directory.');
-    } catch (error) {
-        if (error.name === 'AbortError') {
-            throw new Error('The Render service took too long to wake. Check its status and try again.');
-        }
-        if (error instanceof TypeError) {
-            throw new Error('Could not reach the Render matchmaking service. Check its URL and deployment.');
-        }
-        throw error;
-    } finally {
-        clearTimeout(timeout);
-    }
+        worker = new Worker('chess-worker.js');
+        worker.onmessage = onWorkerMessage;
+        worker.onerror = ev => {
+            if (ev && ev.preventDefault) ev.preventDefault();
+            workerBroken = true; worker = null;
+            if (pendingAI && pendingAI.id === G.aiId && G.thinking) runFallback(pendingAI);
+        };
+    } catch (err) { workerBroken = true; worker = null; }
+    return worker;
 }
 
-async function startOnlineQueue() {
-    if (onlineSocket || waitingForMatch || onlineMatch) return;
-    if (location.protocol === 'file:') {
-        showOnlineStatus('Online chess needs to be opened from the deployed website.');
-        return;
+function requestAI() {
+    G.thinking = true; render();
+    const req = { id: ++G.aiId, moves: G.moves.slice(), level: G.level, started: Date.now() };
+    pendingAI = req;
+    const w = getWorker();
+    if (w) w.postMessage({ id: req.id, moves: req.moves, level: req.level });
+    else runFallback(req);
+}
+
+function runFallback(req) {
+    setTimeout(() => {
+        if (req.id !== G.aiId) return;
+        const p = new E.Position();
+        for (const m of req.moves) p.make(m);
+        const r = AI.findMove(p, req.level, { timeScale: 0.5 });
+        deliverAI(req.id, r.move, req.started);
+    }, 40);
+}
+
+function onWorkerMessage(e) {
+    const d = e.data;
+    if (d.error) { console.error('AI worker error:', d.error); if (pendingAI && pendingAI.id === d.id) runFallback(pendingAI); return; }
+    deliverAI(d.id, d.move, pendingAI ? pendingAI.started : Date.now());
+}
+
+function deliverAI(id, move, started) {
+    if (id !== G.aiId || G.mode !== 'ai' || !G.thinking) return;
+    const wait = Math.max(0, 450 - (Date.now() - started)); // so instant replies don't feel jarring
+    setTimeout(() => {
+        if (id !== G.aiId || !G.thinking) return;
+        G.thinking = false;
+        if (move) doMove(move);
+    }, wait);
+}
+
+// ------------------------------------------------------------------ buttons
+$('new-btn').addEventListener('click', () => startGame({ mode: G.mode, myColor: G.myColor, level: G.level }));
+$('flip-btn').addEventListener('click', () => { G.flipped = !G.flipped; render(); });
+$('menu-btn').addEventListener('click', returnToMenu);
+$('undo-btn').addEventListener('click', () => {
+    if (G.mode === 'online' || !G.moves.length) return;
+    G.aiId++; G.thinking = false; hidePromo();
+    G.pos.unmake(); G.moves.pop();
+    if (G.mode === 'ai' && G.pos.turn !== G.myColor && G.moves.length) { G.pos.unmake(); G.moves.pop(); }
+    G.over = false; G.result = null; G.sel = -1; G.targets = [];
+    G.last = G.moves.length ? G.moves[G.moves.length - 1] : 0;
+    G.legal = G.pos.legalMoves();
+    render();
+    if (G.mode === 'ai' && G.pos.turn !== G.myColor) requestAI();
+});
+$('resign-btn').addEventListener('click', () => { if (window.confirm('Resign this game?')) netSend({ type: 'resign' }); });
+$('draw-btn').addEventListener('click', () => {
+    netSend({ type: 'offerDraw' });
+    flashNote('draw offer sent');
+});
+$('rematch-btn').addEventListener('click', () => { G.rematchSent = true; netSend({ type: 'rematch' }); updateButtons(); });
+
+function flashNote(text) {
+    G.note = text; render();
+    setTimeout(() => { if (G.note === text) { G.note = ''; render(); } }, 4000);
+}
+
+function showOffer(text, buttons) {
+    const box = $('offer-box'); box.innerHTML = '';
+    const span = document.createElement('span'); span.textContent = text; box.appendChild(span);
+    for (const [label, fn] of buttons) {
+        const b = document.createElement('button'); b.className = 'ctl-btn'; b.textContent = label;
+        b.addEventListener('click', () => { clearOffer(); fn(); });
+        box.appendChild(b);
     }
+    box.classList.remove('hidden');
+}
+function clearOffer() { $('offer-box').classList.add('hidden'); }
 
-    playOnlineBtn.disabled = true;
-    showOnlineStatus('Waking the matchmaking service. Its first start may take up to a minute...');
-    const configuredServer = new URLSearchParams(location.search).get('server');
-    const serverUrl = configuredServer
-        ? configuredServer.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:')
-        : `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`;
-    let socket;
-    try {
-        await wakeRenderService(serverUrl);
-        socket = new WebSocket(serverUrl);
-    } catch (error) {
-        playOnlineBtn.disabled = false;
-        showOnlineStatus(error.message || 'Could not connect to online matchmaking. Please try again later.');
-        return;
+// ------------------------------------------------------------------ online play
+const Net = { ws: null, token: null, state: 'idle', retries: 0, url: '', timer: null };
+
+function serverUrl() {
+    const custom = new URLSearchParams(location.search).get('server');
+    if (custom) return custom.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:');
+    const h = location.hostname, web = location.protocol === 'http:' || location.protocol === 'https:';
+    if (web && (h === 'localhost' || h === '127.0.0.1' || h === 'chess-online-chl2.onrender.com')) {
+        return (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host;
     }
-    onlineSocket = socket;
+    return RENDER_WS; // page is hosted somewhere else (or opened as a file): use the Render server
+}
 
-    socket.addEventListener('open', () => {
-        if (onlineSocket !== socket) return;
-        waitingForMatch = true;
-        socket.send(JSON.stringify({ type: 'queue' }));
-    });
-
-    socket.addEventListener('message', event => {
-        if (onlineSocket !== socket) return;
-        let message;
+// Render's free tier sleeps when idle; poll /health until it is awake.
+async function wake(wsUrl) {
+    const u = new URL(wsUrl);
+    u.protocol = u.protocol === 'wss:' ? 'https:' : 'http:';
+    u.pathname = '/health'; u.search = ''; u.hash = '';
+    const deadline = Date.now() + 90000;
+    while (Date.now() < deadline) {
+        if (Net.state === 'idle') return;
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
         try {
-            message = JSON.parse(event.data);
-        } catch {
-            showOnlineStatus('Received an invalid response from the matchmaking server.');
+            const r = await fetch(u, { cache: 'no-store', signal: ctl.signal });
+            if (r.ok) {
+                const j = await r.json();
+                if (j && j.ok === true) return;
+                throw new Error('That address is not the chess server.');
+            }
+        } catch (err) {
+            if (err && err.message === 'That address is not the chess server.') throw err;
+        } finally { clearTimeout(timer); }
+        await new Promise(res => setTimeout(res, 2500));
+    }
+    throw new Error('The server took too long to wake up. Please try again in a moment.');
+}
+
+async function startOnline() {
+    if (Net.state !== 'idle') return;
+    Net.state = 'connecting';
+    $('btn-online').disabled = true; showCancel(true);
+    menuStatus('Waking the matchmaking server \u2014 the first start can take up to a minute\u2026');
+    try {
+        Net.url = serverUrl();
+        await wake(Net.url);
+    } catch (err) {
+        if (Net.state === 'connecting') { Net.state = 'idle'; $('btn-online').disabled = false; showCancel(false); menuStatus(err.message); }
+        return;
+    }
+    if (Net.state !== 'connecting') return; // cancelled while waking
+    openSocket({ type: 'queue' });
+}
+
+function openSocket(first) {
+    let ws;
+    try { ws = new WebSocket(Net.url); } catch (err) { onSocketClosed(); return; }
+    Net.ws = ws;
+    ws.onopen = () => { if (Net.ws === ws) ws.send(JSON.stringify(first)); };
+    ws.onmessage = ev => {
+        if (Net.ws !== ws) return;
+        let m; try { m = JSON.parse(ev.data); } catch (err) { return; }
+        onNet(m);
+    };
+    ws.onclose = () => { if (Net.ws !== ws) return; Net.ws = null; onSocketClosed(); };
+}
+
+function netSend(obj) { if (Net.ws && Net.ws.readyState === 1) Net.ws.send(JSON.stringify(obj)); }
+
+function leaveOnline(sendLeave) {
+    clearTimeout(Net.timer);
+    const ws = Net.ws; Net.ws = null;
+    if (ws) { try { if (sendLeave && ws.readyState === 1) ws.send(JSON.stringify({ type: 'leave' })); ws.close(); } catch (err) {} }
+    Net.token = null; Net.state = 'idle'; Net.retries = 0;
+    try { sessionStorage.removeItem('chessToken'); } catch (err) {}
+    $('btn-online').disabled = false; showCancel(false);
+}
+
+function onSocketClosed() {
+    if (Net.state === 'matched' || Net.state === 'resuming') {
+        if (G.over) { G.note = 'disconnected'; render(); return; }
+        if (!Net.token || Net.retries >= 12) {
+            Net.state = 'idle';
+            if (G.mode === 'online' && !G.over) finish('disconnected', G.myColor === 0 ? 'b' : 'w');
+            else { menuStatus('Could not reconnect to your game.'); $('btn-online').disabled = false; }
             return;
         }
-
-        if (message.type === 'queued') {
-            waitingForMatch = true;
-            cancelQueueBtn.classList.remove('hidden');
-            showOnlineStatus('Waiting for a player...');
-        } else if (message.type === 'matched') {
-            waitingForMatch = false;
-            onlineMatch = true;
-            playerColor = message.color;
-            cancelQueueBtn.classList.add('hidden');
-            onlineStatus.classList.add('hidden');
-            vsAI = false;
-            document.getElementById('menu-screen').classList.add('hidden');
-            document.getElementById('game-container').classList.remove('hidden');
-            document.getElementById('mode-indicator').innerText = `Mode: Online (${playerColor === 'w' ? 'White' : 'Black'})`;
-            initBoard();
-        } else if (message.type === 'move' && onlineMatch) {
-            performMove(message.from.row, message.from.col, message.to.row, message.to.col, false);
-        } else if (message.type === 'reset' && onlineMatch) {
-            initBoard();
-        } else if (message.type === 'opponentLeft') {
-            onlineMatch = false;
-            playerColor = null;
-            returnToMenu();
-            showOnlineStatus('Your opponent left the match. Click Play Online to find another player.');
-        } else if (message.type === 'error') {
-            showOnlineStatus(message.message || 'Matchmaking failed. Please try again.');
-            if (waitingForMatch) {
-                waitingForMatch = false;
-                playOnlineBtn.disabled = false;
-                cancelQueueBtn.classList.add('hidden');
-                socket.close();
-                onlineSocket = null;
-            }
-        }
-    });
-
-    socket.addEventListener('error', () => {
-        showOnlineStatus('The server woke up, but the game connection failed. Check the Render service and try again.');
-    });
-
-    socket.addEventListener('close', () => {
-        if (onlineSocket !== socket) return;
-        const wasWaiting = waitingForMatch;
-        const wasPlaying = onlineMatch;
-        onlineSocket = null;
-        waitingForMatch = false;
-        onlineMatch = false;
-        playerColor = null;
-        playOnlineBtn.disabled = false;
-        cancelQueueBtn.classList.add('hidden');
-        if (wasWaiting || wasPlaying) {
-            if (wasPlaying) {
-                document.getElementById('game-container').classList.add('hidden');
-                document.getElementById('menu-screen').classList.remove('hidden');
-                showOnlineStatus('Connection to the match was lost. Click Play Online to queue again.');
-            } else {
-                showOnlineStatus('Connection to matchmaking was lost. Please try again.');
-            }
-        }
-    });
-}
-
-function cancelOnlineQueue() {
-    if (!waitingForMatch || !onlineSocket) return;
-    waitingForMatch = false;
-    onlineSocket.send(JSON.stringify({ type: 'leave' }));
-    onlineSocket.close();
-    onlineSocket = null;
-    playOnlineBtn.disabled = false;
-    cancelQueueBtn.classList.add('hidden');
-    onlineStatus.classList.add('hidden');
-}
-
-function cloneBoard(boardState) {
-    return boardState.map(row => row.map(cell => cell ? { ...cell } : null));
-}
-
-function getKingPosition(color, boardState) {
-    for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-            const piece = boardState[r][c];
-            if (piece && piece.type === 'k' && piece.color === color) {
-                return { row: r, col: c };
-            }
-        }
-    }
-    return null;
-}
-
-function isSquareAttacked(r, c, attackerColor, boardState) {
-    const opponent = attackerColor;
-
-    // Pawn attacks
-    const pawnRow = opponent === 'w' ? r + 1 : r - 1;
-    for (let dc of [-1, 1]) {
-        const pc = c + dc;
-        if (pawnRow >= 0 && pawnRow < 8 && pc >= 0 && pc < 8) {
-            const piece = boardState[pawnRow][pc];
-            if (piece && piece.color === opponent && piece.type === 'p') {
-                return true;
-            }
-        }
-    }
-
-    // Knight attacks
-    const knights = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
-    for (let [dr, dc] of knights) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-            const piece = boardState[nr][nc];
-            if (piece && piece.color === opponent && piece.type === 'n') return true;
-        }
-    }
-
-    // Sliding pieces
-    const directions = [
-        [1,0],[-1,0],[0,1],[0,-1],
-        [1,1],[1,-1],[-1,1],[-1,-1]
-    ];
-
-    for (let [dr, dc] of directions) {
-        let nr = r + dr;
-        let nc = c + dc;
-        let distance = 1;
-        while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-            const piece = boardState[nr][nc];
-            if (piece) {
-                if (piece.color === opponent) {
-                    if (piece.type === 'q') return true;
-                    if (distance === 1 && piece.type === 'k') return true;
-                    if ((dr === 0 || dc === 0) && piece.type === 'r') return true;
-                    if ((dr !== 0 && dc !== 0) && piece.type === 'b') return true;
-                }
-                break;
-            }
-            nr += dr;
-            nc += dc;
-            distance++;
-        }
-    }
-
-    return false;
-}
-
-function isKingInCheck(color, boardState) {
-    const kingPos = getKingPosition(color, boardState);
-    if (!kingPos) return false;
-    const opponent = color === 'w' ? 'b' : 'w';
-    return isSquareAttacked(kingPos.row, kingPos.col, opponent, boardState);
-}
-
-function isLegalMove(fromRow, fromCol, toRow, toCol, boardState) {
-    const piece = boardState[fromRow][fromCol];
-    if (!piece) return false;
-    const target = boardState[toRow][toCol];
-    if (target && target.color === piece.color) return false;
-    if (target && target.type === 'k') return false;
-
-    const testBoard = cloneBoard(boardState);
-    testBoard[toRow][toCol] = testBoard[fromRow][fromCol];
-    testBoard[fromRow][fromCol] = null;
-
-    return !isKingInCheck(piece.color, testBoard);
-}
-
-function getPseudoLegalMoves(r, c, boardState) {
-    const piece = boardState[r][c];
-    if (!piece) return [];
-
-    let moves = [];
-    const opponent = piece.color === 'w' ? 'b' : 'w';
-
-    if (piece.type === 'p') {
-        const dir = piece.color === 'w' ? -1 : 1;
-        const startRank = piece.color === 'w' ? 6 : 1;
-
-        if (r + dir >= 0 && r + dir < 8 && !boardState[r + dir][c]) {
-            moves.push({ row: r + dir, col: c });
-            if (r === startRank && !boardState[r + 2 * dir][c]) {
-                moves.push({ row: r + 2 * dir, col: c });
-            }
-        }
-        for (let dc of [-1, 1]) {
-            let nc = c + dc;
-            let nr = r + dir;
-            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-                if (boardState[nr][nc] && boardState[nr][nc].color === opponent) {
-                    moves.push({ row: nr, col: nc });
-                }
-            }
-        }
-    }
-
-    if (piece.type === 'r' || piece.type === 'q') {
-        const straightLines = [[1,0], [-1,0], [0,1], [0,-1]];
-        for (let [dr, dc] of straightLines) {
-            let nr = r + dr, nc = c + dc;
-            while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-                if (!boardState[nr][nc]) {
-                    moves.push({ row: nr, col: nc });
-                } else {
-                    if (boardState[nr][nc].color === opponent) moves.push({ row: nr, col: nc });
-                    break;
-                }
-                nr += dr; nc += dc;
-            }
-        }
-    }
-
-    if (piece.type === 'b' || piece.type === 'q') {
-        const diagonals = [[1,1], [1,-1], [-1,1], [-1,-1]];
-        for (let [dr, dc] of diagonals) {
-            let nr = r + dr, nc = c + dc;
-            while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-                if (!boardState[nr][nc]) {
-                    moves.push({ row: nr, col: nc });
-                } else {
-                    if (boardState[nr][nc].color === opponent) moves.push({ row: nr, col: nc });
-                    break;
-                }
-                nr += dr; nc += dc;
-            }
-        }
-    }
-
-    if (piece.type === 'n') {
-        const jumps = [[-2,-1], [-2,1], [-1,-2], [-1,2], [1,-2], [1,2], [2,-1], [2,1]];
-        for (let [dr, dc] of jumps) {
-            let nr = r + dr, nc = c + dc;
-            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-                if (!boardState[nr][nc] || boardState[nr][nc].color === opponent) moves.push({ row: nr, col: nc });
-            }
-        }
-    }
-
-    if (piece.type === 'k') {
-        const steps = [[-1,-1], [-1,0], [-1,1], [0,-1], [0,1], [1,-1], [1,0], [1,1]];
-        for (let [dr, dc] of steps) {
-            let nr = r + dr, nc = c + dc;
-            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-                if (!boardState[nr][nc] || boardState[nr][nc].color === opponent) moves.push({ row: nr, col: nc });
-            }
-        }
-    }
-
-    return moves;
-}
-
-function getAllLegalMoves(color, boardState) {
-    const moves = [];
-    for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-            const piece = boardState[r][c];
-            if (piece && piece.color === color) {
-                const candidates = getPseudoLegalMoves(r, c, boardState);
-                for (const move of candidates) {
-                    if (isLegalMove(r, c, move.row, move.col, boardState)) {
-                        moves.push({ from: { row: r, col: c }, to: move });
-                    }
-                }
-            }
-        }
-    }
-    return moves;
-}
-
-function updateUI() {
-    boardElement.innerHTML = '';
-    turnIndicator.innerText = turn === 'w' ? "White's Turn" : "Black's Turn";
-    turnIndicator.style.color = turn === 'w' ? "#eeeed2" : "#769656";
-
-    for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-            const square = document.createElement('div');
-            square.classList.add('square');
-            square.classList.add((r + c) % 2 === 0 ? 'light' : 'dark');
-            square.dataset.row = r;
-            square.dataset.col = c;
-
-            const piece = board[r][c];
-            if (piece) {
-                square.innerText = pieceSymbols[piece.color][piece.type];
-                square.classList.add(piece.color === 'w' ? 'white-piece' : 'black-piece');
-            }
-
-            if (selectedSquare && selectedSquare.row === r && selectedSquare.col === c) {
-                square.classList.add('selected');
-            }
-
-            if (validMoves.some(m => m.row === r && m.col === c)) {
-                square.classList.add('valid-move');
-                if (piece) square.classList.add('has-piece');
-            }
-
-            square.addEventListener('click', onSquareClick);
-            boardElement.appendChild(square);
-        }
+        Net.retries++;
+        if (G.mode === 'online') { G.note = 'connection lost \u2014 reconnecting\u2026'; render(); }
+        Net.timer = setTimeout(() => openSocket({ type: 'resume', token: Net.token }), Math.min(1000 * Net.retries, 5000));
+    } else if (Net.state === 'queued' || Net.state === 'connecting') {
+        Net.state = 'idle'; $('btn-online').disabled = false; showCancel(false);
+        menuStatus('Lost connection to matchmaking. Please try again.');
     }
 }
 
-function onSquareClick(e) {
-    if (gameEnded) return;
-    if (vsAI && turn === AI_COLOR) return; // block human input while the AI is "thinking"/moving
-    if (onlineMatch && turn !== playerColor) return;
-
-    const row = parseInt(e.currentTarget.dataset.row);
-    const col = parseInt(e.currentTarget.dataset.col);
-
-    if (validMoves.some(m => m.row === row && m.col === col)) {
-        performMove(selectedSquare.row, selectedSquare.col, row, col);
-        return;
-    }
-
-    const piece = board[row][col];
-    if (piece && piece.color === turn) {
-        selectedSquare = { row, col };
-        validMoves = calculatePieceRules(row, col);
-    } else {
-        selectedSquare = null;
-        validMoves = [];
-    }
-    updateUI();
-}
-
-function performMove(fromRow, fromCol, toRow, toCol, sendToOpponent = true) {
-    if (onlineMatch && sendToOpponent && onlineSocket && onlineSocket.readyState === WebSocket.OPEN) {
-        onlineSocket.send(JSON.stringify({
-            type: 'move',
-            from: { row: fromRow, col: fromCol },
-            to: { row: toRow, col: toCol }
-        }));
-    }
-    board[toRow][toCol] = board[fromRow][fromCol];
-    board[fromRow][fromCol] = null;
-
-    if (board[toRow][toCol].type === 'p' && (toRow === 0 || toRow === 7)) {
-        board[toRow][toCol].type = 'q';
-    }
-
-    turn = turn === 'w' ? 'b' : 'w';
-    selectedSquare = null;
-    validMoves = [];
-    updateUI();
-    checkEndgame();
-
-    if (!gameEnded && vsAI && turn === AI_COLOR) {
-        setTimeout(makeAIMove, AI_MOVE_DELAY);
-    }
-}
-
-function calculatePieceRules(r, c) {
-    const pseudoMoves = getPseudoLegalMoves(r, c, board);
-    return pseudoMoves.filter(move => isLegalMove(r, c, move.row, move.col, board));
-}
-
-// --- Simple AI: prefers capturing the most valuable piece available, otherwise picks randomly ---
-const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-
-function makeAIMove() {
-    if (gameEnded || turn !== AI_COLOR) return;
-
-    const moves = getAllLegalMoves(AI_COLOR, board);
-    if (moves.length === 0) {
-        checkEndgame();
-        return;
-    }
-
-    let bestMoves = [];
-    let bestScore = -Infinity;
-    for (const move of moves) {
-        const target = board[move.to.row][move.to.col];
-        const score = target ? PIECE_VALUE[target.type] : 0;
-        if (score > bestScore) {
-            bestScore = score;
-            bestMoves = [move];
-        } else if (score === bestScore) {
-            bestMoves.push(move);
+function onNet(m) {
+    switch (m.type) {
+        case 'queued':
+            Net.state = 'queued'; showCancel(true);
+            menuStatus('Waiting for an opponent\u2026');
+            break;
+        case 'matched':
+            Net.state = 'matched'; Net.token = m.token; Net.retries = 0;
+            try { sessionStorage.setItem('chessToken', m.token); } catch (err) {}
+            showCancel(false); menuStatus('');
+            startGame({ mode: 'online', myColor: m.color === 'w' ? 0 : 1 });
+            break;
+        case 'resumed': {
+            Net.state = 'matched'; Net.retries = 0; showCancel(false); menuStatus('');
+            const mine = m.color === 'w' ? 0 : 1;
+            if (G.mode !== 'online') startGame({ mode: 'online', myColor: mine });
+            G.myColor = mine; G.flipped = mine === 1; G.note = '';
+            loadMoves(m.moves);
+            break;
         }
-    }
-
-    const chosen = bestMoves[Math.floor(Math.random() * bestMoves.length)];
-    performMove(chosen.from.row, chosen.from.col, chosen.to.row, chosen.to.col);
-}
-
-function checkEndgame() {
-    const legalMoves = getAllLegalMoves(turn, board);
-    if (legalMoves.length === 0) {
-        const kingInCheck = isKingInCheck(turn, board);
-        if (kingInCheck) {
-            turnIndicator.innerText = turn === 'w' ? 'Black wins by checkmate!' : 'White wins by checkmate!';
-        } else {
-            turnIndicator.innerText = 'Stalemate!';
+        case 'move': {
+            const mv = G.pos.parseMove(m.from, m.to, m.promo);
+            if (mv) doMove(mv, true); else netSend({ type: 'resync' });
+            break;
         }
-        gameEnded = true;
-    } else if (isKingInCheck(turn, board)) {
-        turnIndicator.innerText += ' - Check!';
+        case 'sync': loadMoves(m.moves); break;
+        case 'gameOver': finish(m.reason, m.winner); break;
+        case 'opponentDisconnected': G.note = 'opponent disconnected \u2014 waiting up to ' + (m.graceSeconds || 60) + 's'; render(); break;
+        case 'opponentReconnected': G.note = ''; render(); break;
+        case 'opponentLeft':
+            G.opponentGone = true; Net.token = null;
+            try { sessionStorage.removeItem('chessToken'); } catch (err) {}
+            if (!G.over) finish('opponent left', G.myColor === 0 ? 'w' : 'b'); else render();
+            break;
+        case 'drawOffered':
+            showOffer('Your opponent offers a draw.', [['Accept', () => netSend({ type: 'acceptDraw' })], ['Decline', () => netSend({ type: 'declineDraw' })]]);
+            break;
+        case 'drawDeclined': flashNote('draw declined'); break;
+        case 'rematchOffered':
+            showOffer('Your opponent wants a rematch.', [['Accept', () => { G.rematchSent = true; netSend({ type: 'rematch' }); updateButtons(); }], ['No thanks', () => {}]]);
+            break;
+        case 'newGame': startGame({ mode: 'online', myColor: m.color === 'w' ? 0 : 1 }); break;
+        case 'error':
+            if (m.code === 'noSession') {
+                const wasResuming = Net.state === 'resuming';
+                leaveOnline(false);
+                if (wasResuming) menuStatus('Your previous game has ended.');
+                else if (G.mode === 'online' && !G.over) finish('disconnected', G.myColor === 0 ? 'b' : 'w');
+            } else if (G.mode === 'online') flashNote(m.message || 'error');
+            else menuStatus(m.message || 'Something went wrong.');
+            break;
     }
 }
 
-if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-        if (onlineMatch && onlineSocket && onlineSocket.readyState === WebSocket.OPEN) {
-            onlineSocket.send(JSON.stringify({ type: 'reset' }));
-        }
-        initBoard();
-    });
-}
-
-playOnlineBtn.addEventListener('click', startOnlineQueue);
-cancelQueueBtn.addEventListener('click', cancelOnlineQueue);
+// Rejoin an unfinished online game after a page refresh.
+(async function resumeOnLoad() {
+    let token = null;
+    try { token = sessionStorage.getItem('chessToken'); } catch (err) {}
+    if (!token) return;
+    Net.token = token; Net.state = 'resuming'; $('btn-online').disabled = true;
+    menuStatus('Rejoining your game\u2026');
+    try { Net.url = serverUrl(); await wake(Net.url); }
+    catch (err) { leaveOnline(false); menuStatus(''); return; }
+    if (Net.state === 'resuming') openSocket({ type: 'resume', token });
+})();
+})();
 </script>
 </body>
 </html>

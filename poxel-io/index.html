@@ -3573,7 +3573,8 @@ function padPoll(now) {
     const dt = Math.min(0.05, (now - pad.last) / 1000);
     pad.last = now;
     const list = navigator.getGamepads ? navigator.getGamepads() : [];
-    const gp = [...list].find(g => g && g.connected);
+    const pads = [...list].filter(g => g && g.connected);
+    const gp = pads.find(g => g.mapping === 'standard') || pads[0];
     if (!gp) return;
     const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
     const down = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
